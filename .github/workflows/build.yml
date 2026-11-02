@@ -15,7 +15,7 @@ jobs:
       - name: Install helpers
         run: |
           sudo apt-get update
-          sudo apt-get install -y file python3
+          sudo apt-get install -y file python3 llvm-14
       - name: Install Theos and SDKs
         uses: Randomblock1/theos-action@v1
         with:
@@ -59,6 +59,15 @@ jobs:
         run: make clean package FINALPACKAGE=1 ARCHS=armv7 TARGET=iphone:clang:10.3:9.0
       - name: Inspect package and binary
         run: |
+          command -v llvm-nm-14
+          llvm-nm-14 --version
+          if test -e "$THEOS/toolchain/linux/iphone/bin/llvm-nm"; then
+            ls -l "$THEOS/toolchain/linux/iphone/bin/llvm-nm"
+          else
+            echo "Theos toolchain has no llvm-nm at the former assumed path"
+          fi
+          command -v llvm-nm || true
+          command -v nm || true
           python3 tools/check_package.py packages
       - name: Upload deb and symbol audit
         uses: actions/upload-artifact@v4

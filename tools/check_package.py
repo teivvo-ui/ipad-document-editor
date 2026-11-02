@@ -4,7 +4,7 @@ import subprocess
 import sys
 import tempfile
 import plistlib
-import os
+import shlex
 
 package_dir = Path(sys.argv[1])
 debs = list(package_dir.glob('*.deb'))
@@ -43,20 +43,40 @@ with tempfile.TemporaryDirectory() as temp:
             min_versions.append(version)
         offset += size
     assert min_versions and max(min_versions) <= 0x00090300, min_versions
-    # Preserve imported symbols for explicit iOS 9 runtime review.
+    # Use a versioned LLVM tool from Ubuntu, not GNU nm (which cannot read Mach-O).
     audit = package_dir / 'symbol-audit.txt'
-    candidates = [Path(os.environ['THEOS']) / 'toolchain/linux/iphone/bin/llvm-nm', 'llvm-nm', 'nm']
-    symbols = None
-    for tool in candidates:
-        try:
-            symbols = subprocess.check_output([str(tool), '-u', str(executable)], text=True, stderr=subprocess.STDOUT)
-            break
-        except (FileNotFoundError, subprocess.CalledProcessError):
-            continue
-    assert symbols and '_UIApplicationMain' in symbols, 'Unable to audit imported symbols'
+    command = ['/usr/bin/llvm-nm-14', '--undefined-only', '--format=posix', str(executable)]
+    print('Symbol audit command:', shlex.join(command), flush=True)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True)
+    except OSError as exc:
+        raise RuntimeError(f'Symbol audit could not start {shlex.join(command)}: {exc}') from exc
+    print('Symbol audit exit code:', result.returncode, flush=True)
+    if result.stderr:
+        print('Symbol audit stderr:\n' + result.stderr, file=sys.stderr, flush=True)
+    if result.returncode:
+        raise RuntimeError(
+            f'Symbol audit failed (exit {result.returncode}) for {shlex.join(command)}; '
+            f'stdout={result.stdout!r}; stderr={result.stderr!r}'
+        )
+    symbols = result.stdout
+    imports = set()
+    for line in symbols.splitlines():
+        fields = line.split()
+        if len(fields) < 2 or fields[1] not in ('U', 'w'):
+            raise RuntimeError(f'Unexpected llvm-nm undefined-symbol record: {line!r}')
+        imports.add(fields[0])
+    if not imports:
+        raise RuntimeError(f'{shlex.join(command)} returned no undefined symbols; stdout={symbols!r}')
+    if '_UIApplicationMain' not in imports:
+        raise RuntimeError('Missing _UIApplicationMain in imported Mach-O symbols: ' + ', '.join(sorted(imports)))
     forbidden = ['_OBJC_CLASS_$_NSTextLayoutManager', '_OBJC_CLASS_$_UIContextMenuInteraction']
-    assert not any(name in symbols for name in forbidden), 'Found post-iOS-9 symbol'
+    found = sorted(set(forbidden) & imports)
+    if found:
+        raise RuntimeError('Found post-iOS-9 imported symbols: ' + ', '.join(found))
     with audit.open('w', encoding='utf-8') as handle:
         handle.write(subprocess.check_output(['file', str(executable)], text=True))
+        handle.write('Command: ' + shlex.join(command) + '\n')
+        handle.write('Exit code: ' + str(result.returncode) + '\n')
         handle.write(symbols)
     print('ARMv7 Mach-O, iOS minimum, application bundle and package metadata verified:', deb)
