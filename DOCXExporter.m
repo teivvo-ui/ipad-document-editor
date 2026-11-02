@@ -1,5 +1,6 @@
 #import "DOCXExporter.h"
 #import "ZIPWriter.h"
+#import <math.h>
 
 static NSString *EscapeXML(NSString *s) {
     NSMutableString *out = [NSMutableString stringWithCapacity:s.length];
@@ -23,10 +24,10 @@ static NSString *RunXML(NSString *value, NSDictionary *attrs) {
     BOOL italic = (traits & UIFontDescriptorTraitItalic) != 0;
     BOOL underline = [attrs[NSUnderlineStyleAttributeName] integerValue] != 0;
     NSMutableString *r = [NSMutableString stringWithFormat:@"<w:r><w:rPr><w:rFonts w:ascii=\"%@\" w:hAnsi=\"%@\"/>", EscapeXML(name), EscapeXML(name)];
-    [r appendFormat:@"<w:sz w:val=\"%ld\"/>",(long)lround(font.pointSize*2)];
     if (bold) [r appendString:@"<w:b/>"];
     if (italic) [r appendString:@"<w:i/>"];
     if (underline) [r appendString:@"<w:u w:val=\"single\"/>"];
+    [r appendFormat:@"<w:sz w:val=\"%ld\"/>",(long)lround(font.pointSize*2)];
     [r appendString:@"</w:rPr>"];
     NSArray *pieces = [value componentsSeparatedByString:@"\u2028"];
     for (NSUInteger i=0; i<pieces.count; i++) {
@@ -61,9 +62,9 @@ static NSString *RunXML(NSString *value, NSDictionary *attrs) {
             if (match) { listID=2; markerLength=match.range.length; }
         }
         [body appendString:@"<w:p><w:pPr>"];
-        [body appendFormat:@"<w:jc w:val=\"%@\"/>",align];
         if (firstFont.pointSize >= 18 && !listID) [body appendString:@"<w:pStyle w:val=\"Heading1\"/>"];
         if (listID) [body appendFormat:@"<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"%ld\"/></w:numPr>",(long)listID];
+        [body appendFormat:@"<w:jc w:val=\"%@\"/>",align];
         [body appendString:@"</w:pPr>"];
         NSUInteger contentStart = start+markerLength;
         if (contentStart < end) {

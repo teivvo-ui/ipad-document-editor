@@ -25,20 +25,21 @@
             for (NSDictionary *item in _records) if ([item[@"id"] isEqualToString:identifier]) { indexed=YES; break; }
             if (!indexed) [_records addObject:[@{@"id":identifier, @"title":@"Documento recuperado", @"folder":@"", @"modified":[NSDate date], @"trashed":@NO} mutableCopy]];
         }
-        [self persistIndex];
+        [self persistIndex:NULL];
     }
     return self;
 }
 - (NSURL *)fileURL:(NSString *)identifier { return [self.root URLByAppendingPathComponent:[identifier stringByAppendingString:@".rtf"]]; }
-- (void)persistIndex {
+- (BOOL)persistIndex:(NSError **)error {
     NSDictionary *index = @{@"documents":self.records, @"folders":self.folderNames};
-    [index writeToURL:[self.root URLByAppendingPathComponent:@"index.plist"] atomically:YES];
+    NSData *plist = [NSPropertyListSerialization dataWithPropertyList:index format:NSPropertyListBinaryFormat_v1_0 options:0 error:error];
+    return plist && [plist writeToURL:[self.root URLByAppendingPathComponent:@"index.plist"] options:NSDataWritingAtomic error:error];
 }
 - (NSArray *)folders { return [self.folderNames copy]; }
 - (NSString *)createFolder:(NSString *)name {
     NSString *clean = [name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (!clean.length || [self.folderNames containsObject:clean]) return nil;
-    [self.folderNames addObject:clean]; [self persistIndex]; return clean;
+    [self.folderNames addObject:clean]; [self persistIndex:NULL]; return clean;
 }
 - (NSArray *)documentsInFolder:(NSString *)folder search:(NSString *)query trash:(BOOL)trash {
     NSMutableArray *result = [NSMutableArray array];
@@ -74,27 +75,27 @@
     NSData *rtf = [content dataFromRange:NSMakeRange(0, content.length) documentAttributes:@{NSDocumentTypeDocumentAttribute:NSRTFTextDocumentType} error:error];
     if (!rtf && content.length==0) rtf=[@"{\\rtf1\\ansi\\deff0\\uc1 }" dataUsingEncoding:NSUTF8StringEncoding];
     if (!rtf || ![rtf writeToURL:[self fileURL:identifier] options:NSDataWritingAtomic error:error]) return NO;
-    [self mutableRecord:identifier][@"modified"] = [NSDate date]; [self persistIndex]; return YES;
+    [self mutableRecord:identifier][@"modified"] = [NSDate date]; return [self persistIndex:error];
 }
 - (void)renameDocument:(NSString *)identifier title:(NSString *)title {
     NSString *clean = [title stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (clean.length) { [self mutableRecord:identifier][@"title"] = clean; [self persistIndex]; }
+    if (clean.length) { [self mutableRecord:identifier][@"title"] = clean; [self persistIndex:NULL]; }
 }
-- (void)moveDocument:(NSString *)identifier folder:(NSString *)folder { [self mutableRecord:identifier][@"folder"] = folder ?: @""; [self persistIndex]; }
+- (void)moveDocument:(NSString *)identifier folder:(NSString *)folder { [self mutableRecord:identifier][@"folder"] = folder ?: @""; [self persistIndex:NULL]; }
 - (NSDictionary *)duplicateDocument:(NSString *)identifier {
     NSMutableDictionary *source = [self mutableRecord:identifier]; if (!source) return nil;
     NSString *newID = [[NSUUID UUID] UUIDString];
     NSURL *from = [self fileURL:identifier], *to = [self fileURL:newID];
     if (![[NSFileManager defaultManager] copyItemAtURL:from toURL:to error:nil]) return nil;
     NSMutableDictionary *copy = [source mutableCopy]; copy[@"id"] = newID; copy[@"title"] = [source[@"title"] stringByAppendingString:@" copia"]; copy[@"modified"] = [NSDate date]; copy[@"trashed"] = @NO;
-    [self.records addObject:copy]; [self persistIndex]; return [copy copy];
+    [self.records addObject:copy]; [self persistIndex:NULL]; return [copy copy];
 }
-- (void)trashDocument:(NSString *)identifier { [self mutableRecord:identifier][@"trashed"] = @YES; [self persistIndex]; }
-- (void)restoreDocument:(NSString *)identifier { [self mutableRecord:identifier][@"trashed"] = @NO; [self persistIndex]; }
+- (void)trashDocument:(NSString *)identifier { [self mutableRecord:identifier][@"trashed"] = @YES; [self persistIndex:NULL]; }
+- (void)restoreDocument:(NSString *)identifier { [self mutableRecord:identifier][@"trashed"] = @NO; [self persistIndex:NULL]; }
 - (void)deleteDocumentForever:(NSString *)identifier {
     NSMutableDictionary *r = [self mutableRecord:identifier]; if (!r) return;
     [[NSFileManager defaultManager] removeItemAtURL:[self fileURL:identifier] error:nil];
-    [self.records removeObject:r]; [self persistIndex];
+    [self.records removeObject:r]; [self persistIndex:NULL];
 }
 - (NSURL *)exportsDirectory {
     NSURL *url = [[self.root URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"Exports" isDirectory:YES];

@@ -38,7 +38,7 @@
     self.heading.text=[self titleForMode];
     NSArray *all=[[DocumentStore shared] documentsInFolder:self.mode==2?self.folder:nil search:self.search.text trash:self.mode==3];
     self.visibleDocuments=(self.mode==1 && all.count>10)?[all subarrayWithRange:NSMakeRange(0,10)]:all;
-    [self.table reloadData]; [self.sidebar reloadData]; self.title=@"Biblioteca";
+    [self.table reloadData]; [self.sidebar reloadData]; self.title=@"";
 }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
     return table==self.sidebar ? 3+[DocumentStore shared].folders.count : self.visibleDocuments.count;
@@ -82,18 +82,24 @@
 - (void)showFilter:(UIView *)source {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Ver" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     NSArray *names=@[@"Recientes",@"Todos",@"Papelera"];
-    for (NSInteger i=0;i<names.count;i++) [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ self.mode=i==0?1:i==1?0:3; [self reload]; }]];
+    for (NSInteger i=0;i<(NSInteger)names.count;i++) [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ self.mode=i==0?1:i==1?0:3; [self reload]; }]];
     for (NSString *folder in [DocumentStore shared].folders) [a addAction:[UIAlertAction actionWithTitle:folder style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ self.mode=2; self.folder=folder; [self reload]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self presentSheet:a source:source];
 }
 - (void)newDocument {
     NSDictionary *d=[[DocumentStore shared] createDocumentInFolder:self.mode==2?self.folder:nil];
     if (d) [self.navigationController pushViewController:[[EditorController alloc] initWithDocumentID:d[@"id"]] animated:YES];
+    else [self showLibraryError:@"No se pudo crear el documento. Comprobá el espacio disponible."];
+}
+- (void)showLibraryError:(NSString *)message {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Error" message:message preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Aceptar" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (void)newFolder {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Nueva carpeta" message:nil preferredStyle:UIAlertControllerStyleAlert];
     [a addTextFieldWithConfigurationHandler:^(UITextField *f){ f.placeholder=@"Nombre"; }];
-    [a addAction:[UIAlertAction actionWithTitle:@"Crear" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ NSString *folder=[[DocumentStore shared] createFolder:a.textFields.firstObject.text]; if (folder) {self.mode=2;self.folder=folder;[self reload];} }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Crear" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ NSString *folder=[[DocumentStore shared] createFolder:a.textFields.firstObject.text]; if (folder) {self.mode=2;self.folder=folder;[self reload];} else [self showLibraryError:@"El nombre de la carpeta está vacío o ya existe."]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
 }
 - (void)showActionsForDocument:(NSDictionary *)d source:(UIView *)source {
@@ -101,7 +107,7 @@
     UIAlertController *a=[UIAlertController alertControllerWithTitle:d[@"title"] message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     if (self.mode==3) {
         [a addAction:[UIAlertAction actionWithTitle:@"Recuperar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [[DocumentStore shared] restoreDocument:identifier]; [self reload]; }]];
-        [a addAction:[UIAlertAction actionWithTitle:@"Eliminar definitivamente" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x){ [[DocumentStore shared] deleteDocumentForever:identifier]; [self reload]; }]];
+        [a addAction:[UIAlertAction actionWithTitle:@"Eliminar definitivamente" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x){ [self confirmPermanentDelete:d]; }]];
     } else {
         [a addAction:[UIAlertAction actionWithTitle:@"Renombrar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [self rename:d]; }]];
         [a addAction:[UIAlertAction actionWithTitle:@"Duplicar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [[DocumentStore shared] duplicateDocument:identifier]; [self reload]; }]];
@@ -109,6 +115,12 @@
         [a addAction:[UIAlertAction actionWithTitle:@"Mover a Papelera" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x){ [[DocumentStore shared] trashDocument:identifier]; [self reload]; }]];
     }
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self presentSheet:a source:source];
+}
+- (void)confirmPermanentDelete:(NSDictionary *)document {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Eliminar definitivamente" message:[NSString stringWithFormat:@"%@ no podrá recuperarse.",document[@"title"]] preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Eliminar" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x){ [[DocumentStore shared] deleteDocumentForever:document[@"id"]]; [self reload]; }]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (void)rename:(NSDictionary *)d {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Renombrar" message:nil preferredStyle:UIAlertControllerStyleAlert];

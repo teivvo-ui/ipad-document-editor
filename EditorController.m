@@ -1,6 +1,7 @@
 #import "EditorController.h"
 #import "DocumentStore.h"
 #import "ExportController.h"
+#import <math.h>
 @interface EditorController () <UITextViewDelegate,UIScrollViewDelegate>
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, strong) UIScrollView *scroll;
@@ -13,27 +14,31 @@
 @property (nonatomic) BOOL dirty;
 @property (nonatomic) CGFloat baseZoom;
 @property (nonatomic, copy) NSString *pendingOpenError;
+@property (nonatomic) BOOL loadFailed;
 @end
 @implementation EditorController
 - (instancetype)initWithDocumentID:(NSString *)identifier { if ((self=[super init])) _identifier=[identifier copy]; return self; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.view.backgroundColor=[UIColor colorWithWhite:.88 alpha:1];
     NSDictionary *record=[[DocumentStore shared] documentWithID:self.identifier]; self.title=record[@"title"];
-    UIButton *name=[UIButton buttonWithType:UIButtonTypeSystem]; name.frame=CGRectMake(0,0,185,40); [name setTitle:self.title forState:UIControlStateNormal]; name.titleLabel.font=[UIFont boldSystemFontOfSize:16]; [name addTarget:self action:@selector(renameDocument) forControlEvents:UIControlEventTouchUpInside]; self.navigationItem.titleView=name;
-    self.saveState=[[UILabel alloc] initWithFrame:CGRectMake(0,0,64,30)]; self.saveState.font=[UIFont systemFontOfSize:11]; self.saveState.textColor=[UIColor grayColor]; self.saveState.text=@"Guardado";
-    UIBarButtonItem *state=[[UIBarButtonItem alloc] initWithCustomView:self.saveState];
+    UIButton *name=[UIButton buttonWithType:UIButtonTypeSystem]; name.frame=CGRectMake(0,0,140,40); [name setTitle:self.title forState:UIControlStateNormal]; name.titleLabel.font=[UIFont boldSystemFontOfSize:16]; name.titleLabel.lineBreakMode=NSLineBreakByTruncatingTail; [name addTarget:self action:@selector(renameDocument) forControlEvents:UIControlEventTouchUpInside]; self.navigationItem.titleView=name;
+    self.saveState=[[UILabel alloc] initWithFrame:CGRectMake(0,0,66,26)]; self.saveState.font=[UIFont systemFontOfSize:11]; self.saveState.textColor=[UIColor grayColor]; self.saveState.textAlignment=NSTextAlignmentRight; self.saveState.text=@"Guardado";
     UIBarButtonItem *undo=[[UIBarButtonItem alloc] initWithTitle:@"↶" style:UIBarButtonItemStylePlain target:self action:@selector(undoEdit)];
     UIBarButtonItem *export=[[UIBarButtonItem alloc] initWithTitle:@"Exportar" style:UIBarButtonItemStylePlain target:self action:@selector(showExport)];
     UIBarButtonItem *format=[[UIBarButtonItem alloc] initWithTitle:@"Aa" style:UIBarButtonItemStylePlain target:self action:@selector(toggleFormat)];
-    self.navigationItem.rightBarButtonItems=@[format,export,undo,state];
+    self.navigationItem.rightBarButtonItems=@[format,export,undo];
     self.formatBar=[[UIView alloc] init]; self.formatBar.backgroundColor=[UIColor whiteColor]; [self.view addSubview:self.formatBar];
     self.scroll=[[UIScrollView alloc] init]; self.scroll.delegate=self; self.scroll.backgroundColor=[UIColor colorWithWhite:.88 alpha:1]; self.scroll.minimumZoomScale=.35; self.scroll.maximumZoomScale=2.0; [self.view addSubview:self.scroll];
     self.page=[[UIView alloc] initWithFrame:CGRectMake(0,0,595.28,841.89)]; self.page.backgroundColor=[UIColor whiteColor]; self.page.layer.borderColor=[UIColor colorWithWhite:.8 alpha:1].CGColor; self.page.layer.borderWidth=.5; [self.scroll addSubview:self.page];
     self.textView=[[UITextView alloc] initWithFrame:CGRectMake(56.69,56.69,481.9,728.5)]; self.textView.delegate=self; self.textView.scrollEnabled=NO; self.textView.backgroundColor=[UIColor clearColor]; self.textView.textContainerInset=UIEdgeInsetsZero; self.textView.textContainer.lineFragmentPadding=0; self.textView.font=[UIFont fontWithName:@"Helvetica" size:12]; self.textView.allowsEditingTextAttributes=YES; [self.page addSubview:self.textView];
     NSError *error=nil; NSAttributedString *saved=[[DocumentStore shared] loadDocument:self.identifier error:&error];
     if (saved) self.textView.attributedText=saved;
-    else if (error) self.pendingOpenError=[NSString stringWithFormat:@"No se pudo abrir el documento: %@",error.localizedDescription];
-    self.footer=[[UILabel alloc] init]; self.footer.backgroundColor=[UIColor colorWithWhite:.95 alpha:1]; self.footer.textColor=[UIColor grayColor]; self.footer.font=[UIFont systemFontOfSize:11]; self.footer.textAlignment=NSTextAlignmentCenter; [self.view addSubview:self.footer];
+    else {
+        self.loadFailed=YES;
+        self.textView.editable=NO;
+        self.pendingOpenError=[NSString stringWithFormat:@"No se pudo abrir el documento: %@. El archivo original permanece intacto.",error.localizedDescription ?: @"error de lectura"];
+    }
+    self.footer=[[UILabel alloc] init]; self.footer.backgroundColor=[UIColor colorWithWhite:.95 alpha:1]; self.footer.textColor=[UIColor grayColor]; self.footer.font=[UIFont systemFontOfSize:11]; self.footer.textAlignment=NSTextAlignmentCenter; [self.view addSubview:self.footer]; [self.footer addSubview:self.saveState];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appWillResign:) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [self buildFormatBar]; [self updateFooter];
@@ -56,6 +61,7 @@
     }
     self.scroll.frame=CGRectMake(0,barHeight,w,h-barHeight-26);
     self.footer.frame=CGRectMake(0,h-26,w,26);
+    self.saveState.frame=CGRectMake(w-74,0,66,26);
     CGFloat fit=MIN(1.0,(w-24)/595.28); if (fit<.35) fit=.35;
     if (fabs(self.baseZoom-fit)>.01) { self.baseZoom=fit; self.scroll.zoomScale=fit; self.scroll.minimumZoomScale=MAX(.35,fit*.75); }
     [self sizePage]; [self centerPage];
@@ -115,7 +121,7 @@
     [a addAction:[UIAlertAction actionWithTitle:@"Guardar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [[DocumentStore shared] renameDocument:self.identifier title:a.textFields.firstObject.text]; self.title=[[DocumentStore shared] documentWithID:self.identifier][@"title"]; [(UIButton *)self.navigationItem.titleView setTitle:self.title forState:UIControlStateNormal]; [self.textView becomeFirstResponder]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
 }
-- (void)showExport { [self saveNow]; ExportController *e=[[ExportController alloc] initWithContent:self.textView.attributedText title:self.title]; [self presentViewController:e animated:YES completion:nil]; }
+- (void)showExport { if (self.loadFailed) { [self showError:@"No se puede exportar un documento que no se pudo abrir."]; return; } [self saveNow]; if (self.dirty) return; ExportController *e=[[ExportController alloc] initWithContent:self.textView.attributedText title:self.title]; [self presentViewController:e animated:YES completion:nil]; }
 - (void)undoEdit { [self.textView.undoManager undo]; }
 - (void)redoEdit { [self.textView.undoManager redo]; }
 - (void)toggleFormat { self.formatExpanded=!self.formatExpanded; self.formatBar.hidden=!(self.formatExpanded || self.textView.selectedRange.length); [self.view setNeedsLayout]; }
@@ -155,7 +161,12 @@
 }
 - (void)chooseFont {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Fuente" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSString *name in @[@"Helvetica",@"Georgia",@"Courier New"]) [a addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [self changeFont:^UIFont *(UIFont *old){ return [UIFont fontWithName:name size:old.pointSize] ?: old; }]; }]];
+    for (NSString *name in @[@"Helvetica",@"Georgia",@"Courier New"]) [a addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [self changeFont:^UIFont *(UIFont *old){
+        UIFont *base=[UIFont fontWithName:name size:old.pointSize] ?: old;
+        UIFontDescriptorSymbolicTraits traits=old.fontDescriptor.symbolicTraits & (UIFontDescriptorTraitBold|UIFontDescriptorTraitItalic);
+        UIFontDescriptor *descriptor=[base.fontDescriptor fontDescriptorWithSymbolicTraits:traits];
+        return descriptor?[UIFont fontWithDescriptor:descriptor size:old.pointSize]:base;
+    }]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self sheet:a];
 }
 - (void)chooseSize {
@@ -184,13 +195,26 @@
 - (void)insertList:(BOOL)numbered {
     NSRange r=[self selectedParagraphs]; NSString *s=self.textView.text; if (r.location>s.length) return;
     NSArray *lines=[[s substringWithRange:r] componentsSeparatedByString:@"\n"];
-    NSUInteger offset=r.location; NSInteger n=1;
+    NSUInteger offset=r.location;
     NSMutableArray *positions=[NSMutableArray array];
-    for (NSString *line in lines) { if (offset<s.length || line.length) [positions addObject:@(offset)]; offset+=line.length+1; }
+    NSMutableArray *contents=[NSMutableArray array];
+    for (NSString *line in lines) { if (offset<s.length || line.length) { [positions addObject:@(offset)]; [contents addObject:line]; } offset+=line.length+1; }
+    if (!positions.count) { [positions addObject:@(r.location)]; [contents addObject:@""]; }
+    NSRegularExpression *numberPattern=[NSRegularExpression regularExpressionWithPattern:@"^[0-9]+\\.\\t" options:0 error:nil];
     for (NSInteger i=(NSInteger)positions.count-1;i>=0;i--) {
-        NSUInteger pos=[positions[i] unsignedIntegerValue]; NSString *marker=numbered?[NSString stringWithFormat:@"%ld.\t",(long)(i+1)]:@"•\t";
-        NSAttributedString *prefix=[[NSAttributedString alloc] initWithString:marker attributes:self.textView.typingAttributes];
-        [self.textView.textStorage replaceCharactersInRange:NSMakeRange(pos,0) withAttributedString:prefix]; n++;
+        NSUInteger pos=[positions[i] unsignedIntegerValue]; NSString *line=contents[i];
+        NSUInteger oldMarker=[line hasPrefix:@"•\t"]?2:0;
+        if (!oldMarker) { NSTextCheckingResult *match=[numberPattern firstMatchInString:line options:0 range:NSMakeRange(0,line.length)]; if (match) oldMarker=match.range.length; }
+        NSString *marker=numbered?[NSString stringWithFormat:@"%ld.\t",(long)(i+1)]:@"•\t";
+        NSDictionary *attrs=pos<self.textView.textStorage.length ? [self.textView.textStorage attributesAtIndex:pos effectiveRange:NULL] : self.textView.typingAttributes;
+        NSAttributedString *prefix=[[NSAttributedString alloc] initWithString:marker attributes:attrs ?: @{}];
+        [self.textView.textStorage replaceCharactersInRange:NSMakeRange(pos,oldMarker) withAttributedString:prefix];
+        NSRange paragraph=[self.textView.textStorage.string paragraphRangeForRange:NSMakeRange(pos,0)];
+        NSParagraphStyle *oldStyle=attrs[NSParagraphStyleAttributeName];
+        NSMutableParagraphStyle *style=[oldStyle mutableCopy] ?: [[NSMutableParagraphStyle alloc] init];
+        style.firstLineHeadIndent=0; style.headIndent=36; style.defaultTabInterval=36;
+        style.tabStops=@[[[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentLeft location:36 options:@{}]];
+        [self.textView.textStorage addAttribute:NSParagraphStyleAttributeName value:style range:paragraph];
     }
     [self changedFormat];
 }

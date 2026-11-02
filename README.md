@@ -27,7 +27,7 @@ No se presenta este estado como versión funcional validada. El código es una b
 
 Se eligió TextKit/UIKit porque Apple lo documenta como motor subyacente de `UITextView` y permite edición enriquecida, selección y diseño tipográfico nativos. [Guía original de TextKit](https://developer.apple.com/library/archive/documentation/StringsTextFonts/Conceptual/TextAndWebiPhoneOS/CustomTextProcessing/CustomTextProcessing.html). Se descartó ZSSRichTextEditor por basarse en HTML/JavaScript y DTRichTextEditor por su grafo de dependencias y motor de entrada propio; no se copia código de esos proyectos. [ZSS](https://github.com/nnhubbard/ZSSRichTextEditor), [DTRichTextEditor](https://github.com/Cocoanetics/DTRichTextEditor).
 
-La disponibilidad de los métodos centrales (`NSAttributedString` RTF, `UIKeyCommand`, `UIGraphicsBeginPDFContextToData`, TextKit y tipografías) se contrastó con las cabeceras del [SDK iOS 9.3 de Theos](https://github.com/theos/sdks). Esto **no sustituye** la revisión de símbolos del binario construido ni una prueba en iOS 9.3.5.
+La disponibilidad de los métodos centrales (`NSAttributedString` RTF, `UIKeyCommand`, `UIGraphicsBeginPDFContextToData`, TextKit y tipografías) se contrastó con las cabeceras del [SDK iOS 9.3 de Theos](https://github.com/theos/sdks). Las plantillas OOXML pasaron un examen de ZIP/XML y una muestra armada con ellas pasó `OpenXmlValidator` de Microsoft Open XML SDK 2.20 sin errores. Estas pruebas **no sustituyen** la compilación, la revisión de símbolos ni la validación de un DOCX generado por la app en iOS 9.3.5.
 
 ## Compilación manual desde GitHub
 

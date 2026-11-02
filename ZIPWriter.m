@@ -1,5 +1,6 @@
 #import "ZIPWriter.h"
 #import <zlib.h>
+#include <stdint.h>
 static void Put16(NSMutableData *d, uint16_t v) { uint8_t b[2] = {(uint8_t)v,(uint8_t)(v>>8)}; [d appendBytes:b length:2]; }
 static void Put32(NSMutableData *d, uint32_t v) { Put16(d,(uint16_t)v); Put16(d,(uint16_t)(v>>16)); }
 @interface ZIPWriter ()
