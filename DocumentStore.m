@@ -17,6 +17,15 @@
         _records = [NSMutableArray array];
         for (NSDictionary *item in index[@"documents"]) [_records addObject:[item mutableCopy]];
         _folderNames = [index[@"folders"] mutableCopy] ?: [NSMutableArray array];
+        // Atomic RTF may have reached disk even if the index update did not.
+        for (NSURL *file in [[NSFileManager defaultManager] contentsOfDirectoryAtURL:_root includingPropertiesForKeys:nil options:0 error:nil]) {
+            if (![[[file pathExtension] lowercaseString] isEqualToString:@"rtf"]) continue;
+            NSString *identifier=[[file lastPathComponent] stringByDeletingPathExtension];
+            BOOL indexed=NO;
+            for (NSDictionary *item in _records) if ([item[@"id"] isEqualToString:identifier]) { indexed=YES; break; }
+            if (!indexed) [_records addObject:[@{@"id":identifier, @"title":@"Documento recuperado", @"folder":@"", @"modified":[NSDate date], @"trashed":@NO} mutableCopy]];
+        }
+        [self persistIndex];
     }
     return self;
 }

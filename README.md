@@ -19,7 +19,7 @@ No se presenta este estado como versión funcional validada. El código es una b
 
 ## Arquitectura
 
-- `DocumentStore`: índice plist en `Documents/MiniWriter/index.plist` y un RTF por documento. Escritura de RTF con `NSDataWritingAtomic`; índice con escritura atómica de plist. UUID estable, carpetas virtuales, papelera y duplicado. `Documents/Exports` contiene las copias elegidas por el usuario. La exportación trabaja sobre una copia del texto atribuido y no modifica el RTF original.
+- `DocumentStore`: índice plist en `Documents/MiniWriter/index.plist` y un RTF por documento. Escritura de RTF con `NSDataWritingAtomic`; índice con escritura atómica de plist. Si un RTF queda sin entrada de índice por un cierre inesperado, se recupera al iniciar. UUID estable, carpetas virtuales, papelera y duplicado. `Documents/Exports` contiene las copias elegidas por el usuario. La exportación trabaja sobre una copia del texto atribuido y no modifica el RTF original.
 - `EditorController`: `UITextView` de TextKit, selección y portapapeles del sistema, herramientas contextuales, zoom de la hoja independiente de los tamaños de fuente, atajos por `UIKeyCommand`. La hoja visible tiene ancho A4 en puntos PDF, margen de 20 mm y crecimiento vertical continuo para evitar cortes arbitrarios durante la edición.
 - `DOCXExporter`: serializa párrafos y tramos de `NSAttributedString` a WordprocessingML; `ZIPWriter` crea un contenedor ZIP válido de entradas sin compresión con CRC32 de zlib. Los prefijos `•\t` y `n.\t` se transforman en numeración OOXML real. Usa A4 y márgenes de 20 mm. No convierte `.doc` ni renombra RTF.
 - `PDFExporter`: usa contenedores TextKit de área imprimible A4 por página y dibuja glifos sobre un contexto PDF, sin captura de pantalla.

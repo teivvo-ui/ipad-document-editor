@@ -12,6 +12,7 @@
 @property (nonatomic) BOOL formatExpanded;
 @property (nonatomic) BOOL dirty;
 @property (nonatomic) CGFloat baseZoom;
+@property (nonatomic, copy) NSString *pendingOpenError;
 @end
 @implementation EditorController
 - (instancetype)initWithDocumentID:(NSString *)identifier { if ((self=[super init])) _identifier=[identifier copy]; return self; }
@@ -31,14 +32,14 @@
     self.textView=[[UITextView alloc] initWithFrame:CGRectMake(56.69,56.69,481.9,728.5)]; self.textView.delegate=self; self.textView.scrollEnabled=NO; self.textView.backgroundColor=[UIColor clearColor]; self.textView.textContainerInset=UIEdgeInsetsZero; self.textView.textContainer.lineFragmentPadding=0; self.textView.font=[UIFont fontWithName:@"Helvetica" size:12]; self.textView.allowsEditingTextAttributes=YES; [self.page addSubview:self.textView];
     NSError *error=nil; NSAttributedString *saved=[[DocumentStore shared] loadDocument:self.identifier error:&error];
     if (saved) self.textView.attributedText=saved;
-    else if (error) [self showError:[NSString stringWithFormat:@"No se pudo abrir el documento: %@",error.localizedDescription]];
+    else if (error) self.pendingOpenError=[NSString stringWithFormat:@"No se pudo abrir el documento: %@",error.localizedDescription];
     self.footer=[[UILabel alloc] init]; self.footer.backgroundColor=[UIColor colorWithWhite:.95 alpha:1]; self.footer.textColor=[UIColor grayColor]; self.footer.font=[UIFont systemFontOfSize:11]; self.footer.textAlignment=NSTextAlignmentCenter; [self.view addSubview:self.footer];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appWillResign:) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [self buildFormatBar]; [self updateFooter];
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; [NSObject cancelPreviousPerformRequestsWithTarget:self]; }
-- (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; [self.textView becomeFirstResponder]; }
+- (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (self.pendingOpenError) { NSString *message=self.pendingOpenError; self.pendingOpenError=nil; [self showError:message]; } else [self.textView becomeFirstResponder]; }
 - (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self saveNow]; }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews]; CGFloat w=self.view.bounds.size.width,h=self.view.bounds.size.height;
