@@ -1,0 +1,71 @@
+# Mini Writer (nombre provisional)
+
+Editor nativo Objective-C/UIKit para iPad mini 1, iOS 9.3.5, ARMv7 y jailbreak rootful. Este repositorio contiene una **primera implementación para compilar y probar**, todavía sin validación en hardware. El workflow se ejecuta **solo con `workflow_dispatch`** y no se ha iniciado.
+
+## Estado comprobado y límites
+
+| Componente | Estado |
+|---|---|
+| Código de app nativa, biblioteca y editor | Implementado en fuente; falta compilar y probar en iPad |
+| Autoguardado RTF atómico y reapertura | Implementado en fuente; falta prueba de cierre inesperado en iPad |
+| DOCX OOXML/ZIP, PDF TextKit, RTF, TXT | Implementados en fuente; **no validados con archivos exportados por la app** |
+| Menú DOCX → PDF → RTF → TXT y compartir nativo | Implementado en fuente; AirDrop real pendiente de iPad |
+| ARMv7, paquete `.deb`, símbolos de enlace | Workflow preparado; **no ejecutado** |
+| Páginas A4 sucesivas durante la edición | **Pendiente**. El editor usa una hoja A4 centrada que se prolonga verticalmente; el PDF sí crea páginas A4 por contenedores TextKit. No hay saltos visibles entre páginas editables. |
+| Numeración automática al pulsar Intro | **Pendiente**. El botón de lista inserta marcadores en los párrafos seleccionados; para continuar una lista, se usa de nuevo el botón. |
+| Verificación de DOCX en Word/LibreOffice | **Pendiente**, requiere exportación real y abrir el resultado |
+
+No se presenta este estado como versión funcional validada. El código es una base instalable *si* la compilación manual supera los controles; el recorrido de aceptación requiere pruebas en el iPad.
+
+## Arquitectura
+
+- `DocumentStore`: índice plist en `Documents/MiniWriter/index.plist` y un RTF por documento. Escritura de RTF con `NSDataWritingAtomic`; índice con escritura atómica de plist. UUID estable, carpetas virtuales, papelera y duplicado. `Documents/Exports` contiene las copias elegidas por el usuario. La exportación trabaja sobre una copia del texto atribuido y no modifica el RTF original.
+- `EditorController`: `UITextView` de TextKit, selección y portapapeles del sistema, herramientas contextuales, zoom de la hoja independiente de los tamaños de fuente, atajos por `UIKeyCommand`. La hoja visible tiene ancho A4 en puntos PDF, margen de 20 mm y crecimiento vertical continuo para evitar cortes arbitrarios durante la edición.
+- `DOCXExporter`: serializa párrafos y tramos de `NSAttributedString` a WordprocessingML; `ZIPWriter` crea un contenedor ZIP válido de entradas sin compresión con CRC32 de zlib. Los prefijos `•\t` y `n.\t` se transforman en numeración OOXML real. Usa A4 y márgenes de 20 mm. No convierte `.doc` ni renombra RTF.
+- `PDFExporter`: usa contenedores TextKit de área imprimible A4 por página y dibuja glifos sobre un contexto PDF, sin captura de pantalla.
+- `ExportController`: selector compacto con DOCX inicial y `UIActivityViewController` configurado como popover en iPad. La app no puede imponer qué destino aparece primero dentro del panel del sistema.
+
+Se eligió TextKit/UIKit porque Apple lo documenta como motor subyacente de `UITextView` y permite edición enriquecida, selección y diseño tipográfico nativos. [Guía original de TextKit](https://developer.apple.com/library/archive/documentation/StringsTextFonts/Conceptual/TextAndWebiPhoneOS/CustomTextProcessing/CustomTextProcessing.html). Se descartó ZSSRichTextEditor por basarse en HTML/JavaScript y DTRichTextEditor por su grafo de dependencias y motor de entrada propio; no se copia código de esos proyectos. [ZSS](https://github.com/nnhubbard/ZSSRichTextEditor), [DTRichTextEditor](https://github.com/Cocoanetics/DTRichTextEditor).
+
+La disponibilidad de los métodos centrales (`NSAttributedString` RTF, `UIKeyCommand`, `UIGraphicsBeginPDFContextToData`, TextKit y tipografías) se contrastó con las cabeceras del [SDK iOS 9.3 de Theos](https://github.com/theos/sdks). Esto **no sustituye** la revisión de símbolos del binario construido ni una prueba en iOS 9.3.5.
+
+## Compilación manual desde GitHub
+
+1. Subir este directorio a un repositorio nuevo e independiente, por ejemplo `teivvo-ui/ipad-document-editor`.
+2. En GitHub, abrir **Actions → Build Mini Writer ARMv7 → Run workflow**. El asistente no inicia el workflow.
+3. Descargar el artifact `MiniWriter-ARMv7-rootful`. Contiene el `.deb` y `symbol-audit.txt`.
+4. Confirmar que el job termina en verde. El script verifica paquete rootful, app real en `/Applications/MiniWriter.app`, `Info.plist`, icono, Mach-O ARMv7 de 32 bits y versión mínima no superior a iOS 9.3. La lista de símbolos importados queda en `symbol-audit.txt` para revisión. El workflow usa el SDK 10.3 para enlazar con stubs ARMv7 recuperados del SDK 9.3, siguiendo solo el ajuste de toolchain necesario del [workflow funcional de TubeReplacer](https://github.com/teivvo-ui/tube-replacer-2/blob/experiment/youtube-1.3-auto60/.github/workflows/build-armv7.yml).
+
+**Si falla la compilación**, conservar el log del primer error de Objective-C o enlazado; no instalar un paquete incompleto. El workflow no publica releases ni ejecuta acciones al hacer push.
+
+## Instalación en el iPad
+
+1. Transferir el `.deb` descargado al iPad.
+2. Abrirlo con iFile y elegir **Installer**. Debe instalar el paquete `ui.teivvo.miniwriter` (`iphoneos-arm`).
+3. Si el icono no aparece, actualizar la caché de iconos mediante respring desde la herramienta de jailbreak habitual.
+4. Abrir **Mini Writer**. Los documentos quedan en `Documents/MiniWriter` dentro del contenedor de la app; una actualización con el mismo identificador no debe borrarlos. Antes de desinstalar, guardar copias de documentos importantes.
+
+## Prueba de aceptación en el dispositivo
+
+1. Crear un documento, renombrarlo y escribir tres párrafos en español, incluyendo `á é í ó ú ñ ¿ ¡`.
+2. Seleccionar palabras, aplicar negrita, cursiva, subrayado, una fuente y un tamaño diferente. Crear un título y listas de viñetas y números. Cambiar alineación.
+3. Probar teclado físico: Cmd+B/I/U/Z/Shift+Z/E/F y selección, copiar, pegar, cortar y seleccionar todo con los comandos estándar de iOS. Verificar que `ñ`, tildes y signos se escriben normalmente.
+4. Pegar contenido suficiente para más de dos páginas de PDF. Comprobar desplazamiento, cursor visible y zoom en vertical y horizontal. La edición mostrará una hoja larga; registrar si esto resulta incómodo.
+5. Volver a biblioteca, cerrar la app, reabrir y comprobar contenido y estilos. Duplicar, mover de carpeta, buscar, enviar a papelera y recuperar.
+6. Exportar. Confirmar orden DOCX, PDF, RTF, TXT y DOCX seleccionado inicialmente. Pulsar **Exportar por AirDrop**, elegir teléfono en la hoja nativa y abrir el archivo. Repetir con PDF. Guardar copia local y verificar `Documents/Exports` mediante iFile o compartición de archivos.
+7. Copiar los cuatro archivos exportados al ordenador con un mismo nombre base y ejecutar `python3 tools/validate_exports.py <carpeta> <nombre-base>` tras renombrarlos. Abrir DOCX en Word o LibreOffice; comprobar negrita, cursiva, listas, alineación, títulos y A4. Abrir PDF y verificar varias páginas, márgenes y texto seleccionable. Confirmar que el original RTF permanece intacto.
+
+## Problemas conocidos para la siguiente iteración
+
+- La paginación en pantalla aún no es una secuencia de páginas editables. Evitamos dividir el texto por caracteres o forzar saltos en el documento. Hay que investigar múltiples `NSTextContainer` conectados al mismo `NSTextStorage` con transferencia fiable del primer respondedor y selección entre páginas.
+- La barra de formato se adapta a dos filas en vertical; el comportamiento físico y la selección deben ajustarse con pruebas reales.
+- Los listados se reconocen por marcadores literales en el RTF. El número no se incrementa automáticamente al pulsar Intro. El DOCX los emite como numeración OOXML.
+- La exportación PDF y DOCX se ha implementado pero no se puede certificar sin generar archivos con la app compilada. `validate_exports.py` verifica estructura, texto Unicode y propiedades clave; la inspección visual en Word/LibreOffice sigue siendo obligatoria.
+- La comprobación de versión mínima y arquitectura es automática; los símbolos importados se registran para inspección. Un binario que enlace con SDK 10.3 aún necesita prueba en iOS 9.3.5 para descartar un símbolo o comportamiento no disponible.
+
+## Fuentes técnicas
+
+- [Theos: empaquetado](https://theos.dev/docs/packaging) y [SDKs](https://github.com/theos/sdks).
+- [Apple: TextKit](https://developer.apple.com/library/archive/documentation/StringsTextFonts/Conceptual/TextAndWebiPhoneOS/CustomTextProcessing/CustomTextProcessing.html), [generación PDF](https://developer.apple.com/library/archive/documentation/2DDrawing/Conceptual/DrawingPrintingiOS/GeneratingPDF/GeneratingPDF.html), [UIActivityViewController](https://developer.apple.com/documentation/uikit/uiactivityviewcontroller).
+
+Licencia del código nuevo: MIT, en `LICENSE`. Iconos creados específicamente para este proyecto.

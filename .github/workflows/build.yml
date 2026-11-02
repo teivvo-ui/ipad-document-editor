@@ -1,0 +1,68 @@
+name: Build Mini Writer ARMv7
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install helpers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y file python3
+      - name: Install Theos and SDKs
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-dir: ${{ runner.temp }}/theos
+      - name: Prepare ARMv7 link stubs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          sdk = Path(os.environ['THEOS']) / 'sdks'
+          old, new = sdk / 'iPhoneOS9.3.sdk', sdk / 'iPhoneOS10.3.sdk'
+          required = {
+              'usr/lib/libobjc.A.tbd': ('_objc_msgSend_stret',),
+              'usr/lib/system/libcompiler_rt.tbd': ('___fixdfdi', '___fixunsdfdi', '___floatdidf', '___floatundidf', '___moddi3', '___udivdi3', '___umoddi3'),
+              'usr/lib/system/libunwind.tbd': ('__Unwind_SjLj_Register', '__Unwind_SjLj_Resume', '__Unwind_SjLj_Unregister'),
+          }
+          for rel, symbols in required.items():
+              source, target = old / rel, new / rel
+              data = source.read_text()
+              assert target.is_file() and all(sym in data for sym in symbols), rel
+              target.write_text(data)
+          for stub in new.rglob('*.tbd'):
+              value = stub.read_text()
+              match = re.search(r'(?m)^archs:\s*\[([^\]]+)\]', value)
+              if not match:
+                  continue
+              archs = [x.strip() for x in match.group(1).split(',') if x.strip()]
+              device = [x for x in archs if x not in ('i386', 'x86_64')]
+              if device and device != archs:
+                  stub.write_text(value[:match.start()] + 'archs: [ ' + ', '.join(device) + ' ]' + value[match.end():])
+          assert (new / 'usr/lib/libSystem.B.tbd').is_file()
+          PY
+      - name: Verify manual-only trigger and sources
+        run: |
+          python3 tools/check_source.py
+      - name: Build rootful application package
+        run: make clean package FINALPACKAGE=1 ARCHS=armv7 TARGET=iphone:clang:10.3:9.0
+      - name: Inspect package and binary
+        run: |
+          python3 tools/check_package.py packages
+      - name: Upload deb and symbol audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniWriter-ARMv7-rootful
+          path: |
+            packages/*.deb
+            packages/symbol-audit.txt
+          if-no-files-found: error
