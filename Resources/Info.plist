@@ -6,6 +6,8 @@
 <key>CFBundleDisplayName</key><string>Mini Writer</string>
 <key>CFBundleExecutable</key><string>MiniWriter</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>MinimumOSVersion</key><string>9.0</string>

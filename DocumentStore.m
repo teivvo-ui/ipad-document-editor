@@ -63,6 +63,7 @@
 - (BOOL)saveDocument:(NSAttributedString *)content identifier:(NSString *)identifier error:(NSError **)error {
     if (![self mutableRecord:identifier]) return NO;
     NSData *rtf = [content dataFromRange:NSMakeRange(0, content.length) documentAttributes:@{NSDocumentTypeDocumentAttribute:NSRTFTextDocumentType} error:error];
+    if (!rtf && content.length==0) rtf=[@"{\\rtf1\\ansi\\deff0\\uc1 }" dataUsingEncoding:NSUTF8StringEncoding];
     if (!rtf || ![rtf writeToURL:[self fileURL:identifier] options:NSDataWritingAtomic error:error]) return NO;
     [self mutableRecord:identifier][@"modified"] = [NSDate date]; [self persistIndex]; return YES;
 }

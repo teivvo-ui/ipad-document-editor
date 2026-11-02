@@ -53,6 +53,7 @@ jobs:
       - name: Verify manual-only trigger and sources
         run: |
           python3 tools/check_source.py
+          python3 tools/check_ios9_sdk.py
       - name: Build rootful application package
         run: make clean package FINALPACKAGE=1 ARCHS=armv7 TARGET=iphone:clang:10.3:9.0
       - name: Inspect package and binary

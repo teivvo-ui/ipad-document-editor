@@ -13,4 +13,5 @@ for name in ['UIKit', 'Foundation', 'CoreGraphics']:
 for source in ['main.m', 'AppDelegate.m', 'DocumentStore.m', 'EditorController.m',
                'LibraryController.m', 'ExportController.m', 'DOCXExporter.m', 'PDFExporter.m', 'ZIPWriter.m']:
     assert (root / source).is_file(), source
+assert (root / 'tools/check_ios9_sdk.py').is_file()
 print('Manual workflow, ARMv7 app target and source files verified.')

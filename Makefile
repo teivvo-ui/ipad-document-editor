@@ -1,6 +1,5 @@
 TARGET := iphone:clang:10.3:9.0
 ARCHS := armv7
-THEOS_PACKAGE_SCHEME := rootful
 INSTALL_TARGET_PROCESSES := MiniWriter
 
 include $(THEOS)/makefiles/common.mk

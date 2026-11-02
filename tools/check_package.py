@@ -16,11 +16,14 @@ assert field('Package') == 'ui.teivvo.miniwriter'
 assert field('Architecture') == 'iphoneos-arm'
 with tempfile.TemporaryDirectory() as temp:
     subprocess.run(['dpkg-deb', '-x', str(deb), temp], check=True)
+    control = Path(temp) / 'control-info'
+    subprocess.run(['dpkg-deb', '-e', str(deb), str(control)], check=True)
+    assert (control / 'postinst').is_file()
     app = Path(temp) / 'Applications/MiniWriter.app'
     executable = app / 'MiniWriter'
     info = plistlib.loads((app / 'Info.plist').read_bytes())
     assert info['CFBundleIdentifier'] == 'ui.teivvo.miniwriter'
-    assert info['MinimumOSVersion'] <= '9.3.5'
+    assert tuple(map(int, info['MinimumOSVersion'].split('.'))) <= (9, 3, 5)
     assert 2 in info['UIDeviceFamily']
     assert (app / 'Icon-76.png').is_file()
     raw = executable.read_bytes()
