@@ -1,6 +1,97 @@
 #import "LibraryController.h"
 #import "DocumentStore.h"
 #import "EditorController.h"
+#import "MWFormatPanel.h"
+
+@interface MWLayoutPreview : UIView
+@property (nonatomic) NSInteger style;
+@end
+@implementation MWLayoutPreview
+- (void)drawRect:(CGRect)rect {
+    [[UIColor colorWithWhite:.91 alpha:1] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.bounds,1,1) cornerRadius:5] fill];
+    CGFloat w=self.bounds.size.width,h=self.bounds.size.height;
+    [[UIColor colorWithWhite:.99 alpha:1] setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(5,4,w-10,8) cornerRadius:2] fill];
+    CGRect page=CGRectMake(18,17,w-36,h-24);
+    if (self.style==MWEditorLayoutSidebar) page.size.width-=20;
+    if (self.style==MWEditorLayoutRibbon) { page.origin.y+=10;page.size.height-=10; }
+    if (self.style==MWEditorLayoutBottomPanel) page.size.height-=14;
+    [[UIColor whiteColor] setFill];
+    [[UIBezierPath bezierPathWithRect:page] fill];
+    [[UIColor colorWithWhite:.74 alpha:1] setFill];
+    CGFloat textWidth=MAX(8,page.size.width-12);
+    for (NSInteger i=0;i<4;i++) {
+        CGFloat lineWidth=i==3?textWidth*.65:textWidth;
+        [[UIBezierPath bezierPathWithRect:CGRectMake(page.origin.x+6,page.origin.y+7+i*7,lineWidth,2)] fill];
+    }
+    [[UIColor colorWithRed:.77 green:.86 blue:.98 alpha:1] setFill];
+    if (self.style==MWEditorLayoutRibbon)
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(5,14,w-10,10) cornerRadius:2] fill];
+    else if (self.style==MWEditorLayoutBottomPanel)
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(5,h-19,w-10,14) cornerRadius:3] fill];
+    else
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(w-28,16,23,h-21) cornerRadius:3] fill];
+}
+@end
+
+@interface MWLayoutSettingsController : UIViewController <UITableViewDataSource,UITableViewDelegate>
+@property (nonatomic, strong) UITableView *table;
+@end
+@implementation MWLayoutSettingsController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title=@"Apariencia del editor";
+    self.view.backgroundColor=[UIColor colorWithWhite:.96 alpha:1];
+    self.table=[[UITableView alloc] initWithFrame:self.view.bounds style:UITableViewStyleGrouped];
+    self.table.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    self.table.dataSource=self;
+    self.table.delegate=self;
+    self.table.rowHeight=92;
+    [self.view addSubview:self.table];
+}
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return 3; }
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    return @"ELEGÍ CÓMO MOSTRAR LAS HERRAMIENTAS";
+}
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    return @"El cambio se aplica al abrir un documento. No modifica los archivos, el guardado ni la exportación. El diseño predeterminado es Barra lateral.";
+}
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell=[[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    cell.selectionStyle=UITableViewCellSelectionStyleDefault;
+    NSArray *names=@[@"Ribbon superior",@"Panel inferior expandible",@"Barra lateral derecha"];
+    NSArray *details=@[@"Pestañas y controles arriba de la página.",
+                       @"Herramientas que se despliegan desde abajo.",
+                       @"Inspector de formato al lado del documento."];
+    MWLayoutPreview *preview=[[MWLayoutPreview alloc] initWithFrame:CGRectMake(14,12,100,66)];
+    preview.style=indexPath.row;
+    [cell.contentView addSubview:preview];
+    UILabel *name=[[UILabel alloc] initWithFrame:CGRectMake(130,15,cell.contentView.bounds.size.width-170,25)];
+    name.autoresizingMask=UIViewAutoresizingFlexibleWidth;
+    name.font=[UIFont boldSystemFontOfSize:16];
+    name.text=names[indexPath.row];
+    [cell.contentView addSubview:name];
+    UILabel *detail=[[UILabel alloc] initWithFrame:CGRectMake(130,40,cell.contentView.bounds.size.width-170,36)];
+    detail.autoresizingMask=UIViewAutoresizingFlexibleWidth;
+    detail.numberOfLines=2;
+    detail.font=[UIFont systemFontOfSize:12];
+    detail.textColor=[UIColor grayColor];
+    detail.text=details[indexPath.row];
+    [cell.contentView addSubview:detail];
+    NSInteger current=[[NSUserDefaults standardUserDefaults] integerForKey:MWEditorLayoutPreference];
+    cell.accessoryType=current==indexPath.row?UITableViewCellAccessoryCheckmark:UITableViewCellAccessoryNone;
+    return cell;
+}
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.row<0 || indexPath.row>2) return;
+    [[NSUserDefaults standardUserDefaults] setInteger:indexPath.row forKey:MWEditorLayoutPreference];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    [self.table reloadData];
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+}
+@end
+
 @interface LibraryController () <UITableViewDataSource,UITableViewDelegate,UISearchBarDelegate>
 @property (nonatomic, strong) UITableView *table;
 @property (nonatomic, strong) UITableView *sidebar;
@@ -21,6 +112,7 @@
     UIButton *folder=[UIButton buttonWithType:UIButtonTypeSystem]; folder.frame=CGRectMake(0,0,90,44); [folder setTitle:@"+ Carpeta" forState:UIControlStateNormal]; [folder addTarget:self action:@selector(newFolder) forControlEvents:UIControlEventTouchUpInside];
     UIButton *filter=[UIButton buttonWithType:UIButtonTypeSystem]; filter.frame=CGRectMake(0,0,75,44); [filter setTitle:@"Ver ▾" forState:UIControlStateNormal]; [filter addTarget:self action:@selector(showFilter:) forControlEvents:UIControlEventTouchUpInside];
     self.navigationItem.rightBarButtonItems=@[[[UIBarButtonItem alloc] initWithCustomView:add],[[UIBarButtonItem alloc] initWithCustomView:folder],[[UIBarButtonItem alloc] initWithCustomView:filter]];
+    self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Configuración" style:UIBarButtonItemStylePlain target:self action:@selector(openSettings)];
     self.navigationController.navigationBarHidden=NO;
     [self reload];
 }
@@ -85,6 +177,9 @@
     for (NSInteger i=0;i<(NSInteger)names.count;i++) [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ self.mode=i==0?1:i==1?0:3; [self reload]; }]];
     for (NSString *folder in [DocumentStore shared].folders) [a addAction:[UIAlertAction actionWithTitle:folder style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ self.mode=2; self.folder=folder; [self reload]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self presentSheet:a source:source];
+}
+- (void)openSettings {
+    [self.navigationController pushViewController:[[MWLayoutSettingsController alloc] init] animated:YES];
 }
 - (void)newDocument {
     NSDictionary *d=[[DocumentStore shared] createDocumentInFolder:self.mode==2?self.folder:nil];
