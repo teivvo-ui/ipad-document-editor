@@ -48,15 +48,15 @@
 - (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self saveNow]; }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews]; CGFloat w=self.view.bounds.size.width,h=self.view.bounds.size.height;
-    CGFloat barHeight=self.formatBar.hidden?0:(w<500?96:48);
+    CGFloat barHeight=self.formatBar.hidden?0:(w<500?144:48);
     self.formatBar.frame=CGRectMake(0,0,w,barHeight);
     if (w<500) {
-        NSArray *xs=@[@5,@44,@83,@122,@202,@5,@66,@135,@202,@244];
-        NSArray *widths=@[@37,@37,@37,@76,@76,@58,@66,@60,@38,@38];
-        for (NSUInteger i=0;i<MIN(self.formatBar.subviews.count,xs.count);i++) ((UIView *)self.formatBar.subviews[i]).frame=CGRectMake([xs[i] floatValue],i<5?3:50,[widths[i] floatValue],42);
+        NSArray *xs=@[@5,@44,@83,@122,@202,@5,@66,@135,@202,@244,@5,@92,@183];
+        NSArray *widths=@[@37,@37,@37,@76,@76,@58,@66,@60,@38,@38,@84,@88,@68];
+        for (NSUInteger i=0;i<MIN(self.formatBar.subviews.count,xs.count);i++) ((UIView *)self.formatBar.subviews[i]).frame=CGRectMake([xs[i] floatValue],i<5?3:(i<10?50:97),[widths[i] floatValue],42);
     } else {
-        NSArray *xs=@[@5,@42,@79,@118,@181,@252,@311,@377,@433,@466];
-        NSArray *widths=@[@36,@36,@36,@62,@70,@58,@65,@55,@32,@32];
+        NSArray *xs=@[@5,@42,@79,@118,@181,@252,@311,@377,@433,@466,@504,@595,@684];
+        NSArray *widths=@[@36,@36,@36,@62,@70,@58,@65,@55,@32,@32,@89,@87,@78];
         for (NSUInteger i=0;i<MIN(self.formatBar.subviews.count,xs.count);i++) ((UIView *)self.formatBar.subviews[i]).frame=CGRectMake([xs[i] floatValue],3,[widths[i] floatValue],42);
     }
     self.scroll.frame=CGRectMake(0,barHeight,w,h-barHeight-26);
@@ -134,6 +134,9 @@
     [self tool:@"Fuente" x:118 width:62 selector:@selector(chooseFont)]; [self tool:@"Tamaño" x:181 width:70 selector:@selector(chooseSize)];
     [self tool:@"Título" x:252 width:58 selector:@selector(makeHeading)]; [self tool:@"Alinear" x:311 width:65 selector:@selector(chooseAlignment)];
     [self tool:@"Lista" x:377 width:55 selector:@selector(chooseList)]; [self tool:@"−" x:433 width:32 selector:@selector(zoomOut)]; [self tool:@"+" x:466 width:32 selector:@selector(zoomIn)];
+    [self tool:@"Párrafo" x:504 width:89 selector:@selector(chooseParagraph)];
+    [self tool:@"Estilos" x:595 width:87 selector:@selector(chooseStyles)];
+    [self tool:@"Más" x:684 width:78 selector:@selector(chooseMore)];
 }
 - (void)changedFormat { self.dirty=YES; self.saveState.text=@"Sin guardar"; [self saveNow]; [self.textView becomeFirstResponder]; [self sizePage]; [self centerPage]; }
 - (void)changeFont:(UIFont *(^)(UIFont *))block {
@@ -159,20 +162,53 @@
     UIPopoverPresentationController *p=a.popoverPresentationController; if (p) {p.sourceView=self.formatBar;p.sourceRect=CGRectMake(CGRectGetMidX(self.formatBar.bounds),0,1,1);}
     [self presentViewController:a animated:YES completion:nil];
 }
+
 - (void)chooseFont {
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Fuente" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSString *name in @[@"Helvetica",@"Georgia",@"Courier New"]) [a addAction:[UIAlertAction actionWithTitle:name style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [self changeFont:^UIFont *(UIFont *old){
-        UIFont *base=[UIFont fontWithName:name size:old.pointSize] ?: old;
-        UIFontDescriptorSymbolicTraits traits=old.fontDescriptor.symbolicTraits & (UIFontDescriptorTraitBold|UIFontDescriptorTraitItalic);
-        UIFontDescriptor *descriptor=[base.fontDescriptor fontDescriptorWithSymbolicTraits:traits];
-        return descriptor?[UIFont fontWithDescriptor:descriptor size:old.pointSize]:base;
-    }]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self sheet:a];
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Tipo de letra" message:@"Fuentes disponibles en este iPad" preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *fonts=@[
+        @[@"Helvetica",@"Helvetica"], @[@"Arial",@"Arial"], @[@"Georgia",@"Georgia"],
+        @[@"Times New Roman",@"TimesNewRomanPSMT"], @[@"Courier",@"Courier"],
+        @[@"Avenir",@"Avenir-Book"], @[@"Palatino",@"Palatino-Roman"],
+        @[@"Verdana",@"Verdana"], @[@"Trebuchet MS",@"TrebuchetMS"]
+    ];
+    for (NSArray *entry in fonts) {
+        NSString *name=entry[1];
+        if (![UIFont fontWithName:name size:12]) continue;
+        [a addAction:[UIAlertAction actionWithTitle:entry[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+            [self changeFont:^UIFont *(UIFont *old) {
+                UIFont *base=[UIFont fontWithName:name size:old.pointSize] ?: old;
+                UIFontDescriptorSymbolicTraits traits=old.fontDescriptor.symbolicTraits & (UIFontDescriptorTraitBold|UIFontDescriptorTraitItalic);
+                UIFontDescriptor *descriptor=[base.fontDescriptor fontDescriptorWithSymbolicTraits:traits];
+                return descriptor ? [UIFont fontWithDescriptor:descriptor size:old.pointSize] : base;
+            }];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)setPointSize:(CGFloat)size {
+    if (size<8 || size>72 || !isfinite(size)) { [self showError:@"Elegí un tamaño entre 8 y 72 puntos."]; return; }
+    [self changeFont:^UIFont *(UIFont *old) { return [UIFont fontWithDescriptor:old.fontDescriptor size:size]; }];
 }
 - (void)chooseSize {
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Tamaño" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    for (NSNumber *size in @[@10,@12,@14,@18,@24]) [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@ pt",size] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){ [self changeFont:^UIFont *(UIFont *old){ return [UIFont fontWithDescriptor:old.fontDescriptor size:size.floatValue]; }]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self sheet:a];
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Tamaño de letra" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSNumber *size in @[@9,@10,@11,@12,@14,@16,@18,@20,@24,@28,@32,@36]) {
+        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"%@ pt",size] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+            [self setPointSize:size.floatValue];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Otro tamaño…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+        UIAlertController *custom=[UIAlertController alertControllerWithTitle:@"Tamaño personalizado" message:@"Entre 8 y 72 puntos" preferredStyle:UIAlertControllerStyleAlert];
+        [custom addTextFieldWithConfigurationHandler:^(UITextField *field) { field.keyboardType=UIKeyboardTypeDecimalPad; field.placeholder=@"12"; }];
+        [custom addAction:[UIAlertAction actionWithTitle:@"Aplicar" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            NSString *number=[custom.textFields.firstObject.text stringByReplacingOccurrencesOfString:@"," withString:@"."];
+            [self setPointSize:number.floatValue];
+        }]];
+        [custom addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:custom animated:YES completion:nil];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
 }
 - (NSRange)selectedParagraphs {
     NSString *s=self.textView.text; NSRange r=self.textView.selectedRange; if (r.location>s.length) r.location=s.length;
@@ -224,6 +260,192 @@
     [a addAction:[UIAlertAction actionWithTitle:@"Numerada" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){[self insertList:YES];}]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]]; [self sheet:a];
 }
+
+// Paragraph edits operate on entire selected paragraphs; they never flatten the attributed text.
+- (void)changeParagraph:(void (^)(NSMutableParagraphStyle *style))transform {
+    NSRange original=self.textView.selectedRange;
+    NSRange range=[self selectedParagraphs];
+    if (range.length==0 || self.textView.textStorage.length==0) {
+        NSMutableDictionary *attrs=[self.textView.typingAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
+        NSMutableParagraphStyle *style=[attrs[NSParagraphStyleAttributeName] mutableCopy] ?: [[NSMutableParagraphStyle alloc] init];
+        transform(style);
+        attrs[NSParagraphStyleAttributeName]=style;
+        self.textView.typingAttributes=attrs;
+        return;
+    }
+    NSMutableArray *edits=[NSMutableArray array];
+    [self.textView.textStorage enumerateAttribute:NSParagraphStyleAttributeName inRange:range options:0 usingBlock:^(NSParagraphStyle *value,NSRange part,BOOL *stop) {
+        NSMutableParagraphStyle *style=[value mutableCopy] ?: [[NSMutableParagraphStyle alloc] init];
+        transform(style);
+        [edits addObject:@{@"range":[NSValue valueWithRange:part],@"style":style}];
+    }];
+    [self.textView.textStorage beginEditing];
+    for (NSDictionary *item in edits)
+        [self.textView.textStorage addAttribute:NSParagraphStyleAttributeName value:item[@"style"] range:[item[@"range"] rangeValue]];
+    [self.textView.textStorage endEditing];
+    self.textView.selectedRange=original;
+    [self changedFormat];
+}
+- (void)chooseLineSpacing {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Interlineado" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *labels=@[@"Sencillo (1,0)",@"1,15",@"1,5",@"Doble (2,0)"];
+    NSArray *values=@[@1.0,@1.15,@1.5,@2.0];
+    for (NSUInteger i=0;i<labels.count;i++) {
+        CGFloat amount=[values[i] floatValue];
+        [a addAction:[UIAlertAction actionWithTitle:labels[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self changeParagraph:^(NSMutableParagraphStyle *style) { style.lineHeightMultiple=amount; }];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)chooseParagraphSpacing {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Espaciado de párrafos" message:@"En puntos, antes y después de cada párrafo" preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *labels=@[@"Sin espacio",@"6 pt después",@"12 pt después",@"6 pt antes y después",@"12 pt antes y después"];
+    NSArray *values=@[@[@0,@0],@[@0,@6],@[@0,@12],@[@6,@6],@[@12,@12]];
+    for (NSUInteger i=0;i<labels.count;i++) {
+        CGFloat before=[values[i][0] floatValue],after=[values[i][1] floatValue];
+        [a addAction:[UIAlertAction actionWithTitle:labels[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self changeParagraph:^(NSMutableParagraphStyle *style) { style.paragraphSpacingBefore=before; style.paragraphSpacing=after; }];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)increaseIndent {
+    [self changeParagraph:^(NSMutableParagraphStyle *style) {
+        style.firstLineHeadIndent=MIN(240,style.firstLineHeadIndent+24);
+        style.headIndent=MIN(240,style.headIndent+24);
+    }];
+}
+- (void)decreaseIndent {
+    [self changeParagraph:^(NSMutableParagraphStyle *style) {
+        style.firstLineHeadIndent=MAX(0,style.firstLineHeadIndent-24);
+        style.headIndent=MAX(0,style.headIndent-24);
+    }];
+}
+- (void)chooseParagraph {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Formato de párrafo" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:@"Interlineado…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseLineSpacing]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Espacio entre párrafos…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseParagraphSpacing]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Aumentar sangría" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self increaseIndent]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Disminuir sangría" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self decreaseIndent]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)applyDocumentStyle:(NSInteger)level {
+    UIFont *font=level==1?[UIFont boldSystemFontOfSize:20]:(level==2?[UIFont boldSystemFontOfSize:16]:[UIFont fontWithName:@"Helvetica" size:12]);
+    CGFloat after=level==1?12:(level==2?6:0);
+    NSRange original=self.textView.selectedRange;
+    NSRange range=[self selectedParagraphs];
+    if (!range.length) {
+        NSMutableDictionary *attrs=[self.textView.typingAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
+        attrs[NSFontAttributeName]=font;
+        NSMutableParagraphStyle *style=[attrs[NSParagraphStyleAttributeName] mutableCopy] ?: [[NSMutableParagraphStyle alloc] init];
+        style.paragraphSpacing=after;
+        attrs[NSParagraphStyleAttributeName]=style;
+        self.textView.typingAttributes=attrs;
+        return;
+    }
+    [self.textView.textStorage addAttribute:NSFontAttributeName value:font range:range];
+    self.textView.selectedRange=original;
+    [self changeParagraph:^(NSMutableParagraphStyle *style) { style.paragraphSpacing=after; }];
+}
+- (void)chooseStyles {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Estilos de texto" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *names=@[@"Texto normal · 12 pt",@"Título 1 · 20 pt",@"Título 2 · 16 pt"];
+    for (NSInteger i=0;i<names.count;i++) {
+        NSInteger level=i;
+        [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self applyDocumentStyle:level]; }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)applyCharacterAttribute:(NSString *)key value:(id)value {
+    NSRange range=self.textView.selectedRange;
+    if (!range.length) {
+        NSMutableDictionary *attrs=[self.textView.typingAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
+        if (value) attrs[key]=value; else [attrs removeObjectForKey:key];
+        self.textView.typingAttributes=attrs;
+        return;
+    }
+    if (value) [self.textView.textStorage addAttribute:key value:value range:range];
+    else [self.textView.textStorage removeAttribute:key range:range];
+    self.textView.selectedRange=range;
+    [self changedFormat];
+}
+- (void)chooseTextColor {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Color de texto" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *names=@[@"Negro",@"Gris oscuro",@"Azul oscuro",@"Rojo oscuro",@"Verde oscuro"];
+    NSArray *colors=@[[UIColor blackColor],[UIColor darkGrayColor],
+      [UIColor colorWithRed:.12 green:.27 blue:.53 alpha:1],
+      [UIColor colorWithRed:.55 green:.15 blue:.17 alpha:1],
+      [UIColor colorWithRed:.12 green:.39 blue:.29 alpha:1]];
+    for (NSUInteger i=0;i<names.count;i++) {
+        UIColor *color=colors[i];
+        [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self applyCharacterAttribute:NSForegroundColorAttributeName value:color];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)chooseHighlight {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Resaltado" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *names=@[@"Amarillo",@"Verde claro",@"Celeste",@"Quitar resaltado"];
+    NSArray *colors=@[[UIColor colorWithRed:1 green:.95 blue:.49 alpha:1],
+      [UIColor colorWithRed:.79 green:.95 blue:.72 alpha:1],
+      [UIColor colorWithRed:.73 green:.88 blue:1 alpha:1],[NSNull null]];
+    for (NSUInteger i=0;i<names.count;i++) {
+        id choice=colors[i];
+        [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [self applyCharacterAttribute:NSBackgroundColorAttributeName value:choice==[NSNull null]?nil:choice];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+- (void)replaceText {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Buscar y reemplazar" message:@"Reemplazar todas las coincidencias, conservando el formato de los demás fragmentos" preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *field) { field.placeholder=@"Buscar"; }];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *field) { field.placeholder=@"Reemplazar por"; }];
+    [a addAction:[UIAlertAction actionWithTitle:@"Reemplazar todas" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *query=a.textFields[0].text ?: @"";
+        NSString *replacement=a.textFields[1].text ?: @"";
+        if (!query.length || self.loadFailed) return;
+        NSString *content=[self.textView.text copy];
+        NSMutableArray *matches=[NSMutableArray array];
+        NSUInteger offset=0;
+        while (offset<content.length && matches.count<10000) {
+            NSRange hit=[content rangeOfString:query options:NSCaseInsensitiveSearch|NSDiacriticInsensitiveSearch range:NSMakeRange(offset,content.length-offset)];
+            if (hit.location==NSNotFound || !hit.length) break;
+            [matches addObject:[NSValue valueWithRange:hit]];
+            offset=NSMaxRange(hit);
+        }
+        NSTextStorage *storage=self.textView.textStorage;
+        [storage beginEditing];
+        for (NSValue *value in [matches reverseObjectEnumerator]) {
+            NSRange hit=value.rangeValue;
+            NSDictionary *attrs=[storage attributesAtIndex:hit.location effectiveRange:NULL];
+            NSAttributedString *part=[[NSAttributedString alloc] initWithString:replacement attributes:attrs ?: @{}];
+            [storage replaceCharactersInRange:hit withAttributedString:part];
+        }
+        [storage endEditing];
+        if (matches.count) [self textViewDidChange:self.textView];
+        [self.textView becomeFirstResponder];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)chooseMore {
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Más herramientas" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:@"Color de texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseTextColor]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Resaltar texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseHighlight]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Buscar y reemplazar…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self replaceText]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:a];
+}
+
 - (void)zoomIn { self.scroll.zoomScale=MIN(self.scroll.maximumZoomScale,self.scroll.zoomScale+.1); [self updateFooter]; }
 - (void)zoomOut { self.scroll.zoomScale=MAX(self.scroll.minimumZoomScale,self.scroll.zoomScale-.1); [self updateFooter]; }
 - (NSArray *)keyCommands {
@@ -233,7 +455,8 @@
              [UIKeyCommand keyCommandWithInput:@"z" modifierFlags:UIKeyModifierCommand action:@selector(undoEdit)],
              [UIKeyCommand keyCommandWithInput:@"z" modifierFlags:UIKeyModifierCommand|UIKeyModifierShift action:@selector(redoEdit)],
              [UIKeyCommand keyCommandWithInput:@"e" modifierFlags:UIKeyModifierCommand action:@selector(showExport)],
-             [UIKeyCommand keyCommandWithInput:@"f" modifierFlags:UIKeyModifierCommand action:@selector(findText)]];
+             [UIKeyCommand keyCommandWithInput:@"f" modifierFlags:UIKeyModifierCommand action:@selector(findText)],
+             [UIKeyCommand keyCommandWithInput:@"f" modifierFlags:UIKeyModifierCommand|UIKeyModifierShift action:@selector(replaceText)]];
 }
 - (void)findText {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Buscar en documento" message:nil preferredStyle:UIAlertControllerStyleAlert];
