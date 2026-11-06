@@ -87,3 +87,13 @@ Rama: \`experiment/essential-formatting-v1\`. Esta versión amplía el editor qu
 **Estado:** código subido para compilación manual; NO está probado ni compilado en iPad. Las exportaciones y el guardado deben verificarse con un documento de varias páginas antes de usar para trabajos importantes. Guardar primero una copia DOCX/RTF de los apuntes actuales.
 
 Prueba recomendada: crear un documento, cambiar familia/tamaño/estilo, seleccionar dos párrafos y configurar interlineado 1,5 + 12 puntos después y sangría; cerrar/reabrir; exportar DOCX, PDF y RTF y comprobar que el aspecto, formatos y las palabras se conservan. Probar buscar/reemplazar en texto con negritas y sin selección. Los menús se muestran desde \`Aa\` → Párrafo/Estilos/Más. Acciones GitHub exclusivamente manuales.
+
+## MiniWriter 0.2.1+toolbar1 — corrección de la barra Aa
+
+Rama de prueba: `experiment/format-toolbar-visibility`, derivada de `experiment/essential-formatting-v1` sin modificar `main`.
+
+El iPad mostró que al pulsar `Aa` la página bajaba, pero la barra quedaba vacía. El origen más probable es el orden de capas: la barra se añadía antes que el `UIScrollView` del documento, por lo que el scroll podía tapar los controles. Ahora la barra se incorpora al final, se coloca explícitamente delante durante el diseño, recibe una elevación de capa y botones con color y fondo definidos. La apertura solicita un layout inmediato.
+
+Verificación manual en el iPad: abrir un documento, pulsar `Aa`; deben verse botones `B I U Fuente Tamaño Título Alinear Lista - + Párrafo Estilos Más` en horizontal. Pulsar `Aa` nuevamente y verificar que la barra se oculta y la hoja vuelve a su posición; abrir `Párrafo` y seleccionar interlineado 1,5. Repetir al seleccionar texto, rotar el iPad y probar el teclado. No confundir el cambio de posición de la hoja con una barra realmente visible.
+
+Esta modificación es de presentación, no de los datos guardados. No se ha ejecutado Actions ni probado el resultado en iPad; las compilaciones siguen siendo `workflow_dispatch` manuales.
