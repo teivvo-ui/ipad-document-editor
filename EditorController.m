@@ -27,7 +27,10 @@
     UIBarButtonItem *export=[[UIBarButtonItem alloc] initWithTitle:@"Exportar" style:UIBarButtonItemStylePlain target:self action:@selector(showExport)];
     UIBarButtonItem *format=[[UIBarButtonItem alloc] initWithTitle:@"Aa" style:UIBarButtonItemStylePlain target:self action:@selector(toggleFormat)];
     self.navigationItem.rightBarButtonItems=@[format,export,undo];
-    self.formatBar=[[UIView alloc] init]; self.formatBar.backgroundColor=[UIColor whiteColor]; [self.view addSubview:self.formatBar];
+    self.formatBar=[[UIView alloc] init]; self.formatBar.backgroundColor=[UIColor whiteColor];
+    self.formatBar.layer.borderColor=[UIColor colorWithWhite:.82 alpha:1].CGColor;
+    self.formatBar.layer.borderWidth=.5;
+    self.formatBar.layer.zPosition=10;
     self.scroll=[[UIScrollView alloc] init]; self.scroll.delegate=self; self.scroll.backgroundColor=[UIColor colorWithWhite:.88 alpha:1]; self.scroll.minimumZoomScale=.35; self.scroll.maximumZoomScale=2.0; [self.view addSubview:self.scroll];
     self.page=[[UIView alloc] initWithFrame:CGRectMake(0,0,595.28,841.89)]; self.page.backgroundColor=[UIColor whiteColor]; self.page.layer.borderColor=[UIColor colorWithWhite:.8 alpha:1].CGColor; self.page.layer.borderWidth=.5; [self.scroll addSubview:self.page];
     self.textView=[[UITextView alloc] initWithFrame:CGRectMake(56.69,56.69,481.9,728.5)]; self.textView.delegate=self; self.textView.scrollEnabled=NO; self.textView.backgroundColor=[UIColor clearColor]; self.textView.textContainerInset=UIEdgeInsetsZero; self.textView.textContainer.lineFragmentPadding=0; self.textView.font=[UIFont fontWithName:@"Helvetica" size:12]; self.textView.allowsEditingTextAttributes=YES; [self.page addSubview:self.textView];
@@ -39,6 +42,8 @@
         self.pendingOpenError=[NSString stringWithFormat:@"No se pudo abrir el documento: %@. El archivo original permanece intacto.",error.localizedDescription ?: @"error de lectura"];
     }
     self.footer=[[UILabel alloc] init]; self.footer.backgroundColor=[UIColor colorWithWhite:.95 alpha:1]; self.footer.textColor=[UIColor grayColor]; self.footer.font=[UIFont systemFontOfSize:11]; self.footer.textAlignment=NSTextAlignmentCenter; [self.view addSubview:self.footer]; [self.footer addSubview:self.saveState];
+    // Important: the toolbar must be above the scroll view, which otherwise obscures its buttons.
+    [self.view addSubview:self.formatBar];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appWillResign:) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [self buildFormatBar]; [self updateFooter];
@@ -49,7 +54,9 @@
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews]; CGFloat w=self.view.bounds.size.width,h=self.view.bounds.size.height;
     CGFloat barHeight=self.formatBar.hidden?0:(w<500?144:48);
+    [self.view bringSubviewToFront:self.formatBar];
     self.formatBar.frame=CGRectMake(0,0,w,barHeight);
+    self.formatBar.userInteractionEnabled=!self.formatBar.hidden;
     if (w<500) {
         NSArray *xs=@[@5,@44,@83,@122,@202,@5,@66,@135,@202,@244,@5,@92,@183];
         NSArray *widths=@[@37,@37,@37,@76,@76,@58,@66,@60,@38,@38,@84,@88,@68];
@@ -124,9 +131,18 @@
 - (void)showExport { if (self.loadFailed) { [self showError:@"No se puede exportar un documento que no se pudo abrir."]; return; } [self saveNow]; if (self.dirty) return; ExportController *e=[[ExportController alloc] initWithContent:self.textView.attributedText title:self.title]; [self presentViewController:e animated:YES completion:nil]; }
 - (void)undoEdit { [self.textView.undoManager undo]; }
 - (void)redoEdit { [self.textView.undoManager redo]; }
-- (void)toggleFormat { self.formatExpanded=!self.formatExpanded; self.formatBar.hidden=!(self.formatExpanded || self.textView.selectedRange.length); [self.view setNeedsLayout]; }
+- (void)toggleFormat {
+    self.formatExpanded=!self.formatExpanded;
+    self.formatBar.hidden=!(self.formatExpanded || self.textView.selectedRange.length);
+    if (!self.formatBar.hidden) [self.view bringSubviewToFront:self.formatBar];
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+}
 - (UIButton *)tool:(NSString *)name x:(CGFloat)x width:(CGFloat)width selector:(SEL)selector {
-    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem]; b.frame=CGRectMake(x,3,width,42); [b setTitle:name forState:UIControlStateNormal]; b.titleLabel.font=[UIFont systemFontOfSize:14]; [b addTarget:self action:selector forControlEvents:UIControlEventTouchUpInside]; [self.formatBar addSubview:b]; return b;
+    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem]; b.frame=CGRectMake(x,3,width,42); [b setTitle:name forState:UIControlStateNormal]; b.titleLabel.font=[UIFont systemFontOfSize:14];
+    [b setTitleColor:[UIColor colorWithRed:.13 green:.31 blue:.55 alpha:1] forState:UIControlStateNormal];
+    b.backgroundColor=[UIColor colorWithWhite:.97 alpha:1]; b.layer.cornerRadius=4;
+    [b addTarget:self action:selector forControlEvents:UIControlEventTouchUpInside]; [self.formatBar addSubview:b]; return b;
 }
 - (void)buildFormatBar {
     self.formatBar.hidden=YES;
