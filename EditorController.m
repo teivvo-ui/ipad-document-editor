@@ -438,11 +438,34 @@
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:a animated:YES completion:nil];
 }
+
+- (void)clearCharacterFormatting {
+    NSRange range=self.textView.selectedRange;
+    UIFont *normal=[UIFont fontWithName:@"Helvetica" size:12] ?: [UIFont systemFontOfSize:12];
+    if (!range.length) {
+        NSMutableDictionary *attrs=[self.textView.typingAttributes mutableCopy] ?: [NSMutableDictionary dictionary];
+        attrs[NSFontAttributeName]=normal;
+        [attrs removeObjectForKey:NSUnderlineStyleAttributeName];
+        [attrs removeObjectForKey:NSForegroundColorAttributeName];
+        [attrs removeObjectForKey:NSBackgroundColorAttributeName];
+        self.textView.typingAttributes=attrs;
+        return;
+    }
+    NSTextStorage *storage=self.textView.textStorage;
+    [storage beginEditing];
+    [storage addAttribute:NSFontAttributeName value:normal range:range];
+    for (NSString *key in @[NSUnderlineStyleAttributeName,NSForegroundColorAttributeName,NSBackgroundColorAttributeName])
+        [storage removeAttribute:key range:range];
+    [storage endEditing];
+    self.textView.selectedRange=range;
+    [self changedFormat];
+}
 - (void)chooseMore {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Más herramientas" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     [a addAction:[UIAlertAction actionWithTitle:@"Color de texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseTextColor) withObject:nil afterDelay:.30]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Resaltar texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseHighlight) withObject:nil afterDelay:.30]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Buscar y reemplazar…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(replaceText) withObject:nil afterDelay:.30]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Quitar formato del texto" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self clearCharacterFormatting]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [self sheet:a];
 }
