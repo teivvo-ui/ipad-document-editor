@@ -69,3 +69,21 @@ La disponibilidad de los métodos centrales (`NSAttributedString` RTF, `UIKeyCom
 - [Apple: TextKit](https://developer.apple.com/library/archive/documentation/StringsTextFonts/Conceptual/TextAndWebiPhoneOS/CustomTextProcessing/CustomTextProcessing.html), [generación PDF](https://developer.apple.com/library/archive/documentation/2DDrawing/Conceptual/DrawingPrintingiOS/GeneratingPDF/GeneratingPDF.html), [UIActivityViewController](https://developer.apple.com/documentation/uikit/uiactivityviewcontroller).
 
 Licencia del código nuevo: MIT, en `LICENSE`. Iconos creados específicamente para este proyecto.
+
+
+## Rama experimental: funciones esenciales de formato (0.2.0+format1)
+
+Rama: \`experiment/essential-formatting-v1\`. Esta versión amplía el editor que ya funciona, manteniendo su interfaz de página centrada y barra contextual.
+
+- Selector de familias instaladas (Helvetica, Arial, Georgia, Times New Roman, Courier, Avenir, Palatino, Verdana, Trebuchet MS, filtradas por disponibilidad del sistema).
+- Tamaños tipográficos predefinidos de 9 a 36 puntos y tamaño personalizado de 8 a 72.
+- Menú **Párrafo**: interlineado 1,0 / 1,15 / 1,5 / 2,0; espacio antes/después del párrafo; aumentar/disminuir sangría.
+- Menú **Estilos**: texto normal, título 1 y título 2.
+- Menú **Más**: color del texto, resaltado y buscar/reemplazar en todo el documento (Cmd+Shift+F).
+- DOCX: propiedades OOXML de interlineado, espaciado, sangrías, colores, resaltado y estilos de títulos.
+- RTF: se conserva el almacenamiento local con atributos de texto; PDF: se conserva el renderizado TextKit y sus propiedades.
+- No se alteran las rutas de documentos ni el identificador del paquete. El paquete se actualiza sobre MiniWriter 0.1.0, sin borrar archivos de documentos.
+
+**Estado:** código subido para compilación manual; NO está probado ni compilado en iPad. Las exportaciones y el guardado deben verificarse con un documento de varias páginas antes de usar para trabajos importantes. Guardar primero una copia DOCX/RTF de los apuntes actuales.
+
+Prueba recomendada: crear un documento, cambiar familia/tamaño/estilo, seleccionar dos párrafos y configurar interlineado 1,5 + 12 puntos después y sangría; cerrar/reabrir; exportar DOCX, PDF y RTF y comprobar que el aspecto, formatos y las palabras se conservan. Probar buscar/reemplazar en texto con negritas y sin selección. Los menús se muestran desde \`Aa\` → Párrafo/Estilos/Más. Acciones GitHub exclusivamente manuales.
