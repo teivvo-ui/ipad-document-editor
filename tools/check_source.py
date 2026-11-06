@@ -22,14 +22,18 @@ for filename in ['EditorController.m', 'LibraryController.m', 'DOCXExporter.m',
     pattern = r'for\s*\(\s*NSInteger\s+\w+\s*=[^;]+;[^;]*<\s*\w+\.count'
     assert not re.search(pattern, contents), f'Signed loop index compared with NSArray.count in {filename}'
 
-# The formatting toolbar must stay above the document's UIScrollView.
-# A previous build displayed a blank gap when Aa was pressed because the
-# document could cover the toolbar's buttons.
+# The iOS 9 experimental overlay once reserved space but did not show tools.
+# Aa must use a real, anchored UIKit action sheet; never resurrect the empty bar.
 editor = (root / 'EditorController.m').read_text(encoding='utf-8')
-assert editor.find('[self.view addSubview:self.scroll];') < editor.find('[self.view addSubview:self.formatBar];')
-assert '[self.view bringSubviewToFront:self.formatBar];' in editor
-assert '[self tool:@"Párrafo"' in editor and '[self tool:@"Estilos"' in editor
-assert '[self tool:@"Más"' in editor
+assert 'action:@selector(toggleFormat)' in editor
+assert 'Formato · 0.2.2' in editor
+assert 'self.formatBar.hidden=YES;' in editor
+assert 'self.formatBar.hidden=!(self.formatExpanded' not in editor
+assert 'preferredStyle:UIAlertControllerStyleActionSheet' in editor
+assert 'p.sourceView=self.view;' in editor
+assert 'p.sourceView=self.formatBar;' not in editor
+for selector in ('chooseTextTools', 'chooseParagraph', 'chooseStyles', 'chooseMore'):
+    assert f'@selector({selector})' in editor, selector
 
 assert (root / 'tools/check_ios9_sdk.py').is_file()
 print('Manual workflow, ARMv7 app target and source files verified.')
