@@ -105,3 +105,41 @@ Tras dos builds con el mismo síntoma —al pulsar Aa se separaba la página sin
 La barra antigua queda oculta y no ocupa alto, incluso al seleccionar texto. Se conservan los atajos, el formato de los documentos, el editor visual y las exportaciones. La selección debe probarse en iPad real. Compilar solo manualmente en la rama `experiment/native-format-menu-v022` (workflow_dispatch). Antes de actualizar, exportar una copia RTF/DOCX de documentos importantes.
 
 **Prueba:** Cydia → Instalado → Mini Writer → 0.2.2+nativeformat1. Pulsar Aa: debe abrir un menú flotante `Formato · 0.2.2` y sin desplazar la hoja. Entrar en Párrafo → Interlineado → 1,5; cambiar una fuente; cerrar/reabrir documento; exportar DOCX/PDF y comprobar resultado. Si no aparece el título 0.2.2, es necesario verificar qué versión/binario está instalado antes de seguir diagnosticando.
+
+
+## MiniWriter 0.3.0+layouts1 — tres interfaces elegibles
+
+**Rama experimental:** `experiment/layouts-ribbon-bottom-sidebar-v023`. Deriva de la versión 0.2.2 con menú nativo, cuya compilación manual ya fue satisfactoria. La rama `main` y las anteriores siguen intactas.
+
+Las tres referencias del usuario son:
+
+1. **Ribbon superior**: pestañas Inicio/Párrafo/Estilos/Más sobre la hoja y una fila de acciones directas. Las acciones pasan a una segunda línea en anchuras reducidas.
+2. **Panel inferior expandible**: barra rápida con negrita/cursiva/subrayado y botón `Herramientas ↑`. Al expandir, muestra pestañas y más controles sobre un panel inferior, reduciendo temporalmente el área del documento sin taparlo.
+3. **Barra lateral derecha (PREDETERMINADA)**: inspector de formato con secciones Texto, Párrafo, Estilos y Herramientas. Es desplazable para acceder a todas las funciones sin sacrificar la edición.
+
+La primera vez, y también al actualizar desde versiones antiguas sin una selección guardada, se utiliza **Barra lateral derecha**. El ajuste se cambia exclusivamente desde **Biblioteca → Configuración → Apariencia del editor**, con tres vistas previas esquemáticas. Se guarda en `NSUserDefaults` bajo `MiniWriterEditorLayout` y entra en vigor al abrir un documento, no en medio de la edición actual. En pantalla estrecha (menos de 610 pt), la barra lateral se adapta temporalmente a panel inferior para conservar un ancho legible de página; la preferencia seleccionada no se altera.
+
+### Funcionalidad compartida
+
+Todos los botones de las tres apariencias utilizan el **mismo `EditorController` y `UITextView`**, con los mismos archivos RTF y exportadores DOCX/PDF/RTF/TXT. No se crean copias de los documentos ni se convierte su formato. Las acciones existentes se distribuyen entre pestañas y paneles: fuentes y tamaños, negrita/cursiva/subrayado, alineación, listas, estilos, interlineado, espaciado, sangrías, colores y resaltados, buscar/reemplazar, borrar formato, zoom y deshacer/rehacer (incluidos atajos). La barra principal ya no depende del `UIAlertController` flotante de la versión 0.2.2; algunos **selectores secundarios** (lista de fuentes, tamaños, colores, interlineado) siguen usando menús nativos de iOS 9, pero ahora se anclan a la herramienta elegida, no a la esquina superior.
+
+No se incluyen controles decorativos para funciones nuevas que aún no existen: la pestaña `Más` sustituye a `Insertar`, ya que la inserción de tablas/imágenes no está implementada en el motor. Los ejemplos de diseño son referencias de distribución, no evidencia de que las tablas existan.
+
+### Instrucciones de prueba en el iPad
+
+**No se ha ejecutado GitHub Actions ni se ha probado esta rama en el dispositivo.** El workflow sigue teniendo solo `workflow_dispatch`; el usuario compila manualmente.
+
+1. Exportar copia RTF o DOCX de cualquier documento importante antes de actualizar.
+2. Ejecutar manualmente `Build Mini Writer ARMv7` con la rama `experiment/layouts-ribbon-bottom-sidebar-v023`; descargar el artefacto `MiniWriter-ARMv7-rootful` e instalar la versión `0.3.0+layouts1` con iFile.
+3. Abrir Biblioteca → Configuración → Apariencia del editor. Confirmar que **Barra lateral derecha** tiene la marca de selección inicialmente.
+4. Abrir un documento en horizontal: comprobar barra lateral derecha, categorías y desplazamiento vertical dentro del panel. Aplicar fuente, interlineado, negrita, estilo de título y lista.
+5. Volver a Biblioteca, elegir **Ribbon superior**, abrir el mismo documento; pulsar Inicio, Párrafo, Estilos y Más, comprobar que sus botones son operativos.
+6. Volver a Configuración, elegir **Panel inferior expandible**, abrir documento; utilizar los controles rápidos, expandir desde `Herramientas ↑`, alternar categorías y contraer desde `Cerrar ↓`. Comprobar que el texto se mantiene visible al escribir.
+7. Cerrar y volver a abrir la aplicación: comprobar que la apariencia elegida permanece. Probar rotación, selección de texto y teclado físico español.
+8. Exportar DOCX y PDF a través del menú de siempre; comprobar formato y apertura en Word/LibreOffice. Verificar que los documentos siguen intactos tras volver al modo predeterminado.
+
+### Validaciones estáticas nuevas
+
+`tools/check_layouts.py` comprueba la existencia de las tres distribuciones, la preferencia predeterminada, la persistencia desde la biblioteca, y que **cada control enlaza a una acción existente y permitida** del editor. Se ejecuta junto a los controles anteriores antes de compilar en GitHub Actions.
+
+Las comprobaciones de fuente **no sustituyen** una compilación ARMv7 con el SDK Theos ni una prueba real en iOS 9.3.5. Ante un error del workflow, conservar la primera línea `error:` del registro para corregirlo sin tocar `main`.
