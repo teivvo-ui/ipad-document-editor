@@ -22,5 +22,14 @@ for filename in ['EditorController.m', 'LibraryController.m', 'DOCXExporter.m',
     pattern = r'for\s*\(\s*NSInteger\s+\w+\s*=[^;]+;[^;]*<\s*\w+\.count'
     assert not re.search(pattern, contents), f'Signed loop index compared with NSArray.count in {filename}'
 
+# The formatting toolbar must stay above the document's UIScrollView.
+# A previous build displayed a blank gap when Aa was pressed because the
+# document could cover the toolbar's buttons.
+editor = (root / 'EditorController.m').read_text(encoding='utf-8')
+assert editor.find('[self.view addSubview:self.scroll];') < editor.find('[self.view addSubview:self.formatBar];')
+assert '[self.view bringSubviewToFront:self.formatBar];' in editor
+assert '[self tool:@"Párrafo"' in editor and '[self tool:@"Estilos"' in editor
+assert '[self tool:@"Más"' in editor
+
 assert (root / 'tools/check_ios9_sdk.py').is_file()
 print('Manual workflow, ARMv7 app target and source files verified.')
