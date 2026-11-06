@@ -190,6 +190,7 @@
     if (size<8 || size>72 || !isfinite(size)) { [self showError:@"Elegí un tamaño entre 8 y 72 puntos."]; return; }
     [self changeFont:^UIFont *(UIFont *old) { return [UIFont fontWithDescriptor:old.fontDescriptor size:size]; }];
 }
+- (void)presentCustomSizeAlert:(UIAlertController *)alert { [self presentViewController:alert animated:YES completion:nil]; }
 - (void)chooseSize {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Tamaño de letra" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     for (NSNumber *size in @[@9,@10,@11,@12,@14,@16,@18,@20,@24,@28,@32,@36]) {
@@ -205,7 +206,7 @@
             [self setPointSize:number.floatValue];
         }]];
         [custom addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-        [self presentViewController:custom animated:YES completion:nil];
+        [self performSelector:@selector(presentCustomSizeAlert:) withObject:custom afterDelay:.30];
     }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [self sheet:a];
@@ -326,8 +327,8 @@
 }
 - (void)chooseParagraph {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Formato de párrafo" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [a addAction:[UIAlertAction actionWithTitle:@"Interlineado…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseLineSpacing]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Espacio entre párrafos…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseParagraphSpacing]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Interlineado…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseLineSpacing) withObject:nil afterDelay:.30]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Espacio entre párrafos…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseParagraphSpacing) withObject:nil afterDelay:.30]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Aumentar sangría" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self increaseIndent]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Disminuir sangría" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self decreaseIndent]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
@@ -439,9 +440,9 @@
 }
 - (void)chooseMore {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Más herramientas" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [a addAction:[UIAlertAction actionWithTitle:@"Color de texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseTextColor]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Resaltar texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self chooseHighlight]; }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Buscar y reemplazar…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self replaceText]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Color de texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseTextColor) withObject:nil afterDelay:.30]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Resaltar texto…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseHighlight) withObject:nil afterDelay:.30]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Buscar y reemplazar…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(replaceText) withObject:nil afterDelay:.30]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
     [self sheet:a];
 }
