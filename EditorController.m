@@ -355,8 +355,8 @@
 - (void)chooseStyles {
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Estilos de texto" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     NSArray *names=@[@"Texto normal · 12 pt",@"Título 1 · 20 pt",@"Título 2 · 16 pt"];
-    for (NSInteger i=0;i<names.count;i++) {
-        NSInteger level=i;
+    for (NSUInteger i=0;i<names.count;i++) {
+        NSInteger level=(NSInteger)i;
         [a addAction:[UIAlertAction actionWithTitle:names[i] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self applyDocumentStyle:level]; }]];
     }
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
