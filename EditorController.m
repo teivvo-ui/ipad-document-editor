@@ -46,7 +46,9 @@
     [self.view addSubview:self.formatBar];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appWillResign:) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
-    [self buildFormatBar]; [self updateFooter];
+    // Native formatting menu, not an overlapping custom bar on legacy iOS.
+    self.formatBar.hidden=YES;
+    [self updateFooter];
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; [NSObject cancelPreviousPerformRequestsWithTarget:self]; }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (self.pendingOpenError) { NSString *message=self.pendingOpenError; self.pendingOpenError=nil; [self showError:message]; } else [self.textView becomeFirstResponder]; }
@@ -100,8 +102,9 @@
 }
 - (void)textViewDidChange:(UITextView *)textView { self.dirty=YES; self.saveState.text=@"Sin guardar"; [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveNow) object:nil]; [self performSelector:@selector(saveNow) withObject:nil afterDelay:.8]; [self sizePage]; [self centerPage]; [self updateFooter]; [self keepCaretVisible]; }
 - (void)textViewDidChangeSelection:(UITextView *)textView {
-    BOOL show=self.formatExpanded || textView.selectedRange.length>0;
-    if (self.formatBar.hidden==show) { self.formatBar.hidden=!show; [self.view setNeedsLayout]; }
+    // On iOS 9 the old custom toolbar could reserve space without drawing
+    // its children. Selection must not bring that invisible toolbar back.
+    self.formatBar.hidden=YES;
     [self updateFooter];
 }
 - (void)appWillResign:(NSNotification *)note { [self saveNow]; }
@@ -132,11 +135,39 @@
 - (void)undoEdit { [self.textView.undoManager undo]; }
 - (void)redoEdit { [self.textView.undoManager redo]; }
 - (void)toggleFormat {
-    self.formatExpanded=!self.formatExpanded;
-    self.formatBar.hidden=!(self.formatExpanded || self.textView.selectedRange.length);
-    if (!self.formatBar.hidden) [self.view bringSubviewToFront:self.formatBar];
-    [self.view setNeedsLayout];
-    [self.view layoutIfNeeded];
+    NSLog(@"[MiniWriter] Aa pressed: native format menu v0.2.2");
+    UIAlertController *menu=[UIAlertController alertControllerWithTitle:@"Formato · 0.2.2"
+        message:@"Seleccioná texto para cambiar una frase, o ubicá el cursor para aplicar el formato al escribir."
+        preferredStyle:UIAlertControllerStyleActionSheet];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Texto: fuente, tamaño, negrita…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self performSelector:@selector(chooseTextTools) withObject:nil afterDelay:.35];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Párrafo: interlineado, sangría…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self performSelector:@selector(chooseParagraph) withObject:nil afterDelay:.35];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Estilos: normal, títulos…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self performSelector:@selector(chooseStyles) withObject:nil afterDelay:.35];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Más: colores, reemplazar…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self performSelector:@selector(chooseMore) withObject:nil afterDelay:.35];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:menu];
+}
+- (void)chooseTextTools {
+    UIAlertController *menu=[UIAlertController alertControllerWithTitle:@"Formato de texto"
+        message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Negrita" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self toggleBold]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cursiva" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self toggleItalic]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Subrayado" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self toggleUnderline]; }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Tipo de letra…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self performSelector:@selector(chooseFont) withObject:nil afterDelay:.35];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Tamaño de letra…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [self performSelector:@selector(chooseSize) withObject:nil afterDelay:.35];
+    }]];
+    [menu addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
+    [self sheet:menu];
 }
 - (UIButton *)tool:(NSString *)name x:(CGFloat)x width:(CGFloat)width selector:(SEL)selector {
     UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem]; b.frame=CGRectMake(x,3,width,42); [b setTitle:name forState:UIControlStateNormal]; b.titleLabel.font=[UIFont systemFontOfSize:14];
@@ -175,7 +206,13 @@
     [self.textView.textStorage addAttribute:NSUnderlineStyleAttributeName value:value range:range]; self.textView.selectedRange=range; [self changedFormat];
 }
 - (void)sheet:(UIAlertController *)a {
-    UIPopoverPresentationController *p=a.popoverPresentationController; if (p) {p.sourceView=self.formatBar;p.sourceRect=CGRectMake(CGRectGetMidX(self.formatBar.bounds),0,1,1);}
+    UIPopoverPresentationController *p=a.popoverPresentationController;
+    if (p) {
+        // Anchor to a visible view, never the hidden formatBar.
+        p.sourceView=self.view;
+        p.sourceRect=CGRectMake(MAX(1,CGRectGetWidth(self.view.bounds)-45),10,1,1);
+        p.permittedArrowDirections=UIPopoverArrowDirectionUp;
+    }
     [self presentViewController:a animated:YES completion:nil];
 }
 
@@ -345,6 +382,8 @@
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Formato de párrafo" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     [a addAction:[UIAlertAction actionWithTitle:@"Interlineado…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseLineSpacing) withObject:nil afterDelay:.30]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Espacio entre párrafos…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseParagraphSpacing) withObject:nil afterDelay:.30]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Alineación…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseAlignment) withObject:nil afterDelay:.35]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Listas…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self performSelector:@selector(chooseList) withObject:nil afterDelay:.35]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Aumentar sangría" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self increaseIndent]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Disminuir sangría" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self decreaseIndent]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
