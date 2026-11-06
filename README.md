@@ -97,3 +97,11 @@ El iPad mostró que al pulsar `Aa` la página bajaba, pero la barra quedaba vac�
 Verificación manual en el iPad: abrir un documento, pulsar `Aa`; deben verse botones `B I U Fuente Tamaño Título Alinear Lista - + Párrafo Estilos Más` en horizontal. Pulsar `Aa` nuevamente y verificar que la barra se oculta y la hoja vuelve a su posición; abrir `Párrafo` y seleccionar interlineado 1,5. Repetir al seleccionar texto, rotar el iPad y probar el teclado. No confundir el cambio de posición de la hoja con una barra realmente visible.
 
 Esta modificación es de presentación, no de los datos guardados. No se ha ejecutado Actions ni probado el resultado en iPad; las compilaciones siguen siendo `workflow_dispatch` manuales.
+
+## 0.2.2+nativeformat1: formato mediante menú nativo (experimental)
+
+Tras dos builds con el mismo síntoma —al pulsar Aa se separaba la página sin mostrar controles— se deja de utilizar la barra `UIView` personalizada. Aa ahora presenta `UIAlertControllerStyleActionSheet` con las categorías **Texto**, **Párrafo**, **Estilos** y **Más**. Los submenús usan la vista principal, siempre visible, como ancla del popover; no `formatBar` oculto. El menú muestra `Formato · 0.2.2` para identificar que esta versión está efectivamente instalada.
+
+La barra antigua queda oculta y no ocupa alto, incluso al seleccionar texto. Se conservan los atajos, el formato de los documentos, el editor visual y las exportaciones. La selección debe probarse en iPad real. Compilar solo manualmente en la rama `experiment/native-format-menu-v022` (workflow_dispatch). Antes de actualizar, exportar una copia RTF/DOCX de documentos importantes.
+
+**Prueba:** Cydia → Instalado → Mini Writer → 0.2.2+nativeformat1. Pulsar Aa: debe abrir un menú flotante `Formato · 0.2.2` y sin desplazar la hoja. Entrar en Párrafo → Interlineado → 1,5; cambiar una fuente; cerrar/reabrir documento; exportar DOCX/PDF y comprobar resultado. Si no aparece el título 0.2.2, es necesario verificar qué versión/binario está instalado antes de seguir diagnosticando.
