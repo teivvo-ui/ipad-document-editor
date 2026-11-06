@@ -19,7 +19,7 @@ for source in ['main.m', 'AppDelegate.m', 'DocumentStore.m', 'EditorController.m
 for filename in ['EditorController.m', 'LibraryController.m', 'DOCXExporter.m',
                  'DocumentStore.m', 'ExportController.m', 'PDFExporter.m', 'ZIPWriter.m']:
     contents = (root / filename).read_text(encoding='utf-8')
-    pattern = r'for\\s*\\(\\s*NSInteger\\s+\\w+\\s*=[^;]+;[^;]*<\\s*\\w+\\.count'
+    pattern = r'for\s*\(\s*NSInteger\s+\w+\s*=[^;]+;[^;]*<\s*\w+\.count'
     assert not re.search(pattern, contents), f'Signed loop index compared with NSArray.count in {filename}'
 
 assert (root / 'tools/check_ios9_sdk.py').is_file()
