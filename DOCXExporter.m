@@ -38,12 +38,12 @@ static NSString *RunXML(NSString *value, NSDictionary *attrs) {
     NSMutableString *r = [NSMutableString stringWithFormat:@"<w:r><w:rPr><w:rFonts w:ascii=\"%@\" w:hAnsi=\"%@\"/>", EscapeXML(name), EscapeXML(name)];
     if (bold) [r appendString:@"<w:b/>"];
     if (italic) [r appendString:@"<w:i/>"];
-    if (underline) [r appendString:@"<w:u w:val=\"single\"/>"];
     NSString *foreground=ColorHex(attrs[NSForegroundColorAttributeName]);
     NSString *background=ColorHex(attrs[NSBackgroundColorAttributeName]);
     if (foreground) [r appendFormat:@"<w:color w:val=\"%@\"/>",foreground];
-    if (background) [r appendFormat:@"<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"%@\"/>",background];
     [r appendFormat:@"<w:sz w:val=\"%ld\"/>",(long)lround(font.pointSize*2)];
+    if (underline) [r appendString:@"<w:u w:val=\"single\"/>"];
+    if (background) [r appendFormat:@"<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"%@\"/>",background];
     [r appendString:@"</w:rPr>"];
     NSArray *pieces = [value componentsSeparatedByString:@"\u2028"];
     for (NSUInteger i=0; i<pieces.count; i++) {
