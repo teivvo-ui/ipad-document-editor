@@ -81,7 +81,6 @@ static NSString *RunXML(NSString *value, NSDictionary *attrs) {
         if (firstFont.pointSize >= 18 && !listID) [body appendString:@"<w:pStyle w:val=\"Heading1\"/>"];
         else if (firstFont.pointSize >= 16 && !listID && (firstFont.fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold)) [body appendString:@"<w:pStyle w:val=\"Heading2\"/>"];
         if (listID) [body appendFormat:@"<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"%ld\"/></w:numPr>",(long)listID];
-        [body appendFormat:@"<w:jc w:val=\"%@\"/>",align];
         if (style) {
             // Spacing uses twentieths of a point; auto line spacing uses 240ths.
             NSInteger before=(NSInteger)lround(MAX(0,style.paragraphSpacingBefore)*20);
@@ -103,6 +102,7 @@ static NSString *RunXML(NSString *value, NSDictionary *attrs) {
                 [body appendString:@"/>"];
             }
         }
+        [body appendFormat:@"<w:jc w:val=\"%@\"/>",align];
         [body appendString:@"</w:pPr>"];
         NSUInteger contentStart = start+markerLength;
         if (contentStart < end) {
