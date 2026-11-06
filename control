@@ -1,6 +1,6 @@
 Package: ui.teivvo.miniwriter
 Name: Mini Writer
-Version: 0.2.1+toolbar1
+Version: 0.2.2+nativeformat1
 Architecture: iphoneos-arm
 Description: Offline A4 rich text editor for iOS 9
 Maintainer: teivvo-ui
