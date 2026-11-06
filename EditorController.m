@@ -1,16 +1,20 @@
 #import "EditorController.h"
 #import "DocumentStore.h"
 #import "ExportController.h"
+#import "MWFormatPanel.h"
 #import <math.h>
-@interface EditorController () <UITextViewDelegate,UIScrollViewDelegate>
+@interface EditorController () <UITextViewDelegate,UIScrollViewDelegate,MWFormatPanelDelegate>
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UIView *page;
 @property (nonatomic, strong) UITextView *textView;
-@property (nonatomic, strong) UIView *formatBar;
+@property (nonatomic, strong) MWFormatPanel *formatPanel;
+@property (nonatomic) MWEditorLayout selectedLayout;
+@property (nonatomic) BOOL formatVisible;
+@property (nonatomic) CGFloat keyboardBottomInset;
+@property (nonatomic, weak) UIView *lastFormatAnchor;
 @property (nonatomic, strong) UILabel *footer;
 @property (nonatomic, strong) UILabel *saveState;
-@property (nonatomic) BOOL formatExpanded;
 @property (nonatomic) BOOL dirty;
 @property (nonatomic) CGFloat baseZoom;
 @property (nonatomic, copy) NSString *pendingOpenError;
@@ -25,12 +29,13 @@
     self.saveState=[[UILabel alloc] initWithFrame:CGRectMake(0,0,66,26)]; self.saveState.font=[UIFont systemFontOfSize:11]; self.saveState.textColor=[UIColor grayColor]; self.saveState.textAlignment=NSTextAlignmentRight; self.saveState.text=@"Guardado";
     UIBarButtonItem *undo=[[UIBarButtonItem alloc] initWithTitle:@"↶" style:UIBarButtonItemStylePlain target:self action:@selector(undoEdit)];
     UIBarButtonItem *export=[[UIBarButtonItem alloc] initWithTitle:@"Exportar" style:UIBarButtonItemStylePlain target:self action:@selector(showExport)];
-    UIBarButtonItem *format=[[UIBarButtonItem alloc] initWithTitle:@"Aa+" style:UIBarButtonItemStylePlain target:self action:@selector(toggleFormat)];
+    UIBarButtonItem *format=[[UIBarButtonItem alloc] initWithTitle:@"Formato" style:UIBarButtonItemStylePlain target:self action:@selector(toggleFormat)];
     self.navigationItem.rightBarButtonItems=@[format,export,undo];
-    self.formatBar=[[UIView alloc] init]; self.formatBar.backgroundColor=[UIColor whiteColor];
-    self.formatBar.layer.borderColor=[UIColor colorWithWhite:.82 alpha:1].CGColor;
-    self.formatBar.layer.borderWidth=.5;
-    self.formatBar.layer.zPosition=10;
+    id configured=[[NSUserDefaults standardUserDefaults] objectForKey:MWEditorLayoutPreference];
+    NSInteger selection=configured?[configured integerValue]:MWEditorLayoutSidebar;
+    if (selection<MWEditorLayoutRibbon || selection>MWEditorLayoutSidebar) selection=MWEditorLayoutSidebar;
+    self.selectedLayout=(MWEditorLayout)selection;
+    self.formatVisible=YES;
     self.scroll=[[UIScrollView alloc] init]; self.scroll.delegate=self; self.scroll.backgroundColor=[UIColor colorWithWhite:.88 alpha:1]; self.scroll.minimumZoomScale=.35; self.scroll.maximumZoomScale=2.0; [self.view addSubview:self.scroll];
     self.page=[[UIView alloc] initWithFrame:CGRectMake(0,0,595.28,841.89)]; self.page.backgroundColor=[UIColor whiteColor]; self.page.layer.borderColor=[UIColor colorWithWhite:.8 alpha:1].CGColor; self.page.layer.borderWidth=.5; [self.scroll addSubview:self.page];
     self.textView=[[UITextView alloc] initWithFrame:CGRectMake(56.69,56.69,481.9,728.5)]; self.textView.delegate=self; self.textView.scrollEnabled=NO; self.textView.backgroundColor=[UIColor clearColor]; self.textView.textContainerInset=UIEdgeInsetsZero; self.textView.textContainer.lineFragmentPadding=0; self.textView.font=[UIFont fontWithName:@"Helvetica" size:12]; self.textView.allowsEditingTextAttributes=YES; [self.page addSubview:self.textView];
@@ -42,38 +47,63 @@
         self.pendingOpenError=[NSString stringWithFormat:@"No se pudo abrir el documento: %@. El archivo original permanece intacto.",error.localizedDescription ?: @"error de lectura"];
     }
     self.footer=[[UILabel alloc] init]; self.footer.backgroundColor=[UIColor colorWithWhite:.95 alpha:1]; self.footer.textColor=[UIColor grayColor]; self.footer.font=[UIFont systemFontOfSize:11]; self.footer.textAlignment=NSTextAlignmentCenter; [self.view addSubview:self.footer]; [self.footer addSubview:self.saveState];
-    // Important: the toolbar must be above the scroll view, which otherwise obscures its buttons.
-    [self.view addSubview:self.formatBar];
+    self.formatPanel=[[MWFormatPanel alloc] initWithDelegate:self];
+    self.formatPanel.layoutStyle=self.selectedLayout;
+    self.formatPanel.expanded=self.selectedLayout!=MWEditorLayoutBottomPanel;
+    [self.view addSubview:self.formatPanel];
+    self.page.layer.shadowColor=[UIColor blackColor].CGColor;
+    self.page.layer.shadowOpacity=.09;
+    self.page.layer.shadowOffset=CGSizeMake(0,2);
+    self.page.layer.shadowRadius=3;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(appWillResign:) name:UIApplicationWillResignActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
-    // Native formatting menu, not an overlapping custom bar on legacy iOS.
-    self.formatBar.hidden=YES;
     [self updateFooter];
 }
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; [NSObject cancelPreviousPerformRequestsWithTarget:self]; }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; if (self.pendingOpenError) { NSString *message=self.pendingOpenError; self.pendingOpenError=nil; [self showError:message]; } else [self.textView becomeFirstResponder]; }
 - (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [self saveNow]; }
 - (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews]; CGFloat w=self.view.bounds.size.width,h=self.view.bounds.size.height;
-    CGFloat barHeight=self.formatBar.hidden?0:(w<500?144:48);
-    [self.view bringSubviewToFront:self.formatBar];
-    self.formatBar.frame=CGRectMake(0,0,w,barHeight);
-    self.formatBar.userInteractionEnabled=!self.formatBar.hidden;
-    if (w<500) {
-        NSArray *xs=@[@5,@44,@83,@122,@202,@5,@66,@135,@202,@244,@5,@92,@183];
-        NSArray *widths=@[@37,@37,@37,@76,@76,@58,@66,@60,@38,@38,@84,@88,@68];
-        for (NSUInteger i=0;i<MIN(self.formatBar.subviews.count,xs.count);i++) ((UIView *)self.formatBar.subviews[i]).frame=CGRectMake([xs[i] floatValue],i<5?3:(i<10?50:97),[widths[i] floatValue],42);
-    } else {
-        NSArray *xs=@[@5,@42,@79,@118,@181,@252,@311,@377,@433,@466,@504,@595,@684];
-        NSArray *widths=@[@36,@36,@36,@62,@70,@58,@65,@55,@32,@32,@89,@87,@78];
-        for (NSUInteger i=0;i<MIN(self.formatBar.subviews.count,xs.count);i++) ((UIView *)self.formatBar.subviews[i]).frame=CGRectMake([xs[i] floatValue],3,[widths[i] floatValue],42);
+    [super viewDidLayoutSubviews];
+    CGFloat w=CGRectGetWidth(self.view.bounds),h=CGRectGetHeight(self.view.bounds);
+    if (w<=0 || h<=0) return;
+    CGFloat usableHeight=MAX(150,h-self.keyboardBottomInset);
+    MWEditorLayout effective=self.selectedLayout;
+    if (effective==MWEditorLayoutSidebar && w<610) effective=MWEditorLayoutBottomPanel;
+    if (self.formatPanel.layoutStyle!=effective) {
+        self.formatPanel.layoutStyle=effective;
+        self.formatPanel.expanded=effective!=MWEditorLayoutBottomPanel;
     }
-    self.scroll.frame=CGRectMake(0,barHeight,w,h-barHeight-26);
-    self.footer.frame=CGRectMake(0,h-26,w,26);
+    CGFloat side=(effective==MWEditorLayoutSidebar && self.formatVisible)?MIN(280,MAX(245,w*.275)):0;
+    CGFloat panelHeight=0;
+    if (effective==MWEditorLayoutRibbon && self.formatVisible) panelHeight=w<820?146:104;
+    if (effective==MWEditorLayoutBottomPanel) panelHeight=self.formatPanel.expanded?208:54;
+    CGFloat footerHeight=26;
+    if (effective==MWEditorLayoutSidebar) {
+        self.scroll.frame=CGRectMake(0,0,w-side,usableHeight-footerHeight);
+        self.formatPanel.frame=CGRectMake(w-side,0,side,usableHeight-footerHeight);
+        self.formatPanel.hidden=side<1;
+    } else if (effective==MWEditorLayoutRibbon) {
+        self.scroll.frame=CGRectMake(0,panelHeight,w,usableHeight-panelHeight-footerHeight);
+        self.formatPanel.frame=CGRectMake(0,0,w,panelHeight);
+        self.formatPanel.hidden=panelHeight<1;
+    } else {
+        self.scroll.frame=CGRectMake(0,0,w,usableHeight-panelHeight-footerHeight);
+        self.formatPanel.frame=CGRectMake(0,usableHeight-panelHeight-footerHeight,w,panelHeight);
+        self.formatPanel.hidden=NO;
+    }
+    [self.view bringSubviewToFront:self.formatPanel];
+    self.footer.frame=CGRectMake(0,usableHeight-footerHeight,w,footerHeight);
     self.saveState.frame=CGRectMake(w-74,0,66,26);
-    CGFloat fit=MIN(1.0,(w-24)/595.28); if (fit<.35) fit=.35;
-    if (fabs(self.baseZoom-fit)>.01) { self.baseZoom=fit; self.scroll.zoomScale=fit; self.scroll.minimumZoomScale=MAX(.35,fit*.75); }
-    [self sizePage]; [self centerPage];
+    CGFloat availableWidth=CGRectGetWidth(self.scroll.bounds);
+    CGFloat fit=MIN(1.0,(availableWidth-24)/595.28);
+    if (fit<.35) fit=.35;
+    if (fabs(self.baseZoom-fit)>.01) {
+        self.baseZoom=fit;
+        self.scroll.minimumZoomScale=MAX(.35,fit*.75);
+        self.scroll.zoomScale=fit;
+    }
+    [self sizePage];
+    [self centerPage];
 }
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView { return self.page; }
 - (void)scrollViewDidZoom:(UIScrollView *)scrollView { [self centerPage]; [self updateFooter]; }
@@ -89,8 +119,13 @@
 }
 - (void)keyboardChanged:(NSNotification *)note {
     CGRect end=[note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGRect local=[self.view convertRect:end fromView:nil]; CGFloat overlap=MAX(0,CGRectGetMaxY(self.scroll.frame)-CGRectGetMinY(local));
-    self.scroll.contentInset=UIEdgeInsetsMake(0,0,overlap,0); self.scroll.scrollIndicatorInsets=self.scroll.contentInset;
+    CGRect local=[self.view convertRect:end fromView:nil];
+    CGFloat overlap=MAX(0,CGRectGetHeight(self.view.bounds)-CGRectGetMinY(local));
+    self.keyboardBottomInset=MIN(overlap,CGRectGetHeight(self.view.bounds)*.65);
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+    self.scroll.contentInset=UIEdgeInsetsZero;
+    self.scroll.scrollIndicatorInsets=UIEdgeInsetsZero;
     [self keepCaretVisible];
 }
 - (void)keepCaretVisible {
@@ -100,11 +135,9 @@
     CGRect caret=[self.textView caretRectForPosition:position]; CGRect inScroll=[self.textView convertRect:caret toView:self.scroll];
     [self.scroll scrollRectToVisible:CGRectInset(inScroll,-10,-60) animated:NO];
 }
-- (void)textViewDidChange:(UITextView *)textView { self.dirty=YES; self.saveState.text=@"Sin guardar"; [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveNow) object:nil]; [self performSelector:@selector(saveNow) withObject:nil afterDelay:.8]; [self sizePage]; [self centerPage]; [self updateFooter]; [self keepCaretVisible]; }
+- (void)textViewDidChange:(UITextView *)textView { self.dirty=YES; self.saveState.text=@"Sin guardar"; [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(saveNow) object:nil]; [self performSelector:@selector(saveNow) withObject:nil afterDelay:.8]; [self sizePage]; [self centerPage]; [self updateFooter]; [self.formatPanel refreshSelectionInTextView:self.textView]; [self keepCaretVisible]; }
 - (void)textViewDidChangeSelection:(UITextView *)textView {
-    // On iOS 9 the old custom toolbar could reserve space without drawing
-    // its children. Selection must not bring that invisible toolbar back.
-    self.formatBar.hidden=YES;
+    [self.formatPanel refreshSelectionInTextView:textView];
     [self updateFooter];
 }
 - (void)appWillResign:(NSNotification *)note { [self saveNow]; }
@@ -135,57 +168,56 @@
 - (void)undoEdit { [self.textView.undoManager undo]; }
 - (void)redoEdit { [self.textView.undoManager redo]; }
 - (void)toggleFormat {
-    NSLog(@"[MiniWriter] Aa pressed: native format menu v0.2.2");
-    UIAlertController *menu=[UIAlertController alertControllerWithTitle:@"Formato · 0.2.2"
-        message:@"Seleccioná texto para cambiar una frase, o ubicá el cursor para aplicar el formato al escribir."
-        preferredStyle:UIAlertControllerStyleActionSheet];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Texto: fuente, tamaño, negrita…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self performSelector:@selector(chooseTextTools) withObject:nil afterDelay:.35];
-    }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Párrafo: interlineado, sangría…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self performSelector:@selector(chooseParagraph) withObject:nil afterDelay:.35];
-    }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Estilos: normal, títulos…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self performSelector:@selector(chooseStyles) withObject:nil afterDelay:.35];
-    }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Más: colores, reemplazar…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self performSelector:@selector(chooseMore) withObject:nil afterDelay:.35];
-    }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-    [self sheet:menu];
+    if (self.formatPanel.layoutStyle==MWEditorLayoutBottomPanel) {
+        self.formatPanel.expanded=!self.formatPanel.expanded;
+    } else {
+        self.formatVisible=!self.formatVisible;
+    }
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+    [self keepCaretVisible];
 }
-- (void)chooseTextTools {
-    UIAlertController *menu=[UIAlertController alertControllerWithTitle:@"Formato de texto"
-        message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Negrita" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self toggleBold]; }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cursiva" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self toggleItalic]; }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Subrayado" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { [self toggleUnderline]; }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Tipo de letra…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self performSelector:@selector(chooseFont) withObject:nil afterDelay:.35];
-    }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Tamaño de letra…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [self performSelector:@selector(chooseSize) withObject:nil afterDelay:.35];
-    }]];
-    [menu addAction:[UIAlertAction actionWithTitle:@"Cancelar" style:UIAlertActionStyleCancel handler:nil]];
-    [self sheet:menu];
+- (void)alignLeft { [self applyAlignment:NSTextAlignmentLeft]; }
+- (void)alignCenter { [self applyAlignment:NSTextAlignmentCenter]; }
+- (void)alignRight { [self applyAlignment:NSTextAlignmentRight]; }
+- (void)alignJustified { [self applyAlignment:NSTextAlignmentJustified]; }
+- (void)bulletList { [self insertList:NO]; }
+- (void)numberedList { [self insertList:YES]; }
+- (void)styleNormal { [self applyDocumentStyle:0]; }
+- (void)styleHeading1 { [self applyDocumentStyle:1]; }
+- (void)styleHeading2 { [self applyDocumentStyle:2]; }
+- (void)formatPanel:(MWFormatPanel *)panel didChooseAction:(NSString *)action fromView:(UIView *)source {
+    self.lastFormatAnchor=source;
+    if ([action isEqualToString:@"expandPanel"] || [action isEqualToString:@"collapsePanel"]) {
+        panel.expanded=[action isEqualToString:@"expandPanel"];
+        [self.view setNeedsLayout];
+        [self.view layoutIfNeeded];
+        return;
+    }
+    // Only compile-time-known editor actions may be dispatched by the panel.
+    static NSSet *allowed;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        allowed=[NSSet setWithArray:@[
+            @"toggleBold",@"toggleItalic",@"toggleUnderline",@"chooseFont",@"chooseSize",
+            @"chooseTextColor",@"chooseHighlight",@"alignLeft",@"alignCenter",
+            @"alignRight",@"alignJustified",@"chooseLineSpacing",@"chooseParagraphSpacing",
+            @"increaseIndent",@"decreaseIndent",@"bulletList",@"numberedList",
+            @"styleNormal",@"styleHeading1",@"styleHeading2",@"chooseStyles",
+            @"clearCharacterFormatting",@"findText",@"replaceText",
+            @"zoomOut",@"zoomIn",@"undoEdit",@"redoEdit"
+        ]];
+    });
+    if (![allowed containsObject:action]) return;
+    SEL selector=NSSelectorFromString(action);
+    if (![self respondsToSelector:selector]) return;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+    [self performSelector:selector];
+#pragma clang diagnostic pop
+    [panel refreshSelectionInTextView:self.textView];
 }
-- (UIButton *)tool:(NSString *)name x:(CGFloat)x width:(CGFloat)width selector:(SEL)selector {
-    UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem]; b.frame=CGRectMake(x,3,width,42); [b setTitle:name forState:UIControlStateNormal]; b.titleLabel.font=[UIFont systemFontOfSize:14];
-    [b setTitleColor:[UIColor colorWithRed:.13 green:.31 blue:.55 alpha:1] forState:UIControlStateNormal];
-    b.backgroundColor=[UIColor colorWithWhite:.97 alpha:1]; b.layer.cornerRadius=4;
-    [b addTarget:self action:selector forControlEvents:UIControlEventTouchUpInside]; [self.formatBar addSubview:b]; return b;
-}
-- (void)buildFormatBar {
-    self.formatBar.hidden=YES;
-    [self tool:@"B" x:5 width:36 selector:@selector(toggleBold)]; [self tool:@"I" x:42 width:36 selector:@selector(toggleItalic)]; [self tool:@"U" x:79 width:36 selector:@selector(toggleUnderline)];
-    [self tool:@"Fuente" x:118 width:62 selector:@selector(chooseFont)]; [self tool:@"Tamaño" x:181 width:70 selector:@selector(chooseSize)];
-    [self tool:@"Título" x:252 width:58 selector:@selector(makeHeading)]; [self tool:@"Alinear" x:311 width:65 selector:@selector(chooseAlignment)];
-    [self tool:@"Lista" x:377 width:55 selector:@selector(chooseList)]; [self tool:@"−" x:433 width:32 selector:@selector(zoomOut)]; [self tool:@"+" x:466 width:32 selector:@selector(zoomIn)];
-    [self tool:@"Párrafo" x:504 width:89 selector:@selector(chooseParagraph)];
-    [self tool:@"Estilos" x:595 width:87 selector:@selector(chooseStyles)];
-    [self tool:@"Más" x:684 width:78 selector:@selector(chooseMore)];
-}
-- (void)changedFormat { self.dirty=YES; self.saveState.text=@"Sin guardar"; [self saveNow]; [self.textView becomeFirstResponder]; [self sizePage]; [self centerPage]; }
+- (void)changedFormat { self.dirty=YES; self.saveState.text=@"Sin guardar"; [self saveNow]; [self.textView becomeFirstResponder]; [self sizePage]; [self centerPage]; [self.formatPanel refreshSelectionInTextView:self.textView]; }
 - (void)changeFont:(UIFont *(^)(UIFont *))block {
     NSRange range=self.textView.selectedRange;
     if (!range.length) { NSMutableDictionary *attrs=[self.textView.typingAttributes mutableCopy] ?: [NSMutableDictionary dictionary]; attrs[NSFontAttributeName]=block(attrs[NSFontAttributeName] ?: self.textView.font); self.textView.typingAttributes=attrs; return; }
@@ -208,10 +240,11 @@
 - (void)sheet:(UIAlertController *)a {
     UIPopoverPresentationController *p=a.popoverPresentationController;
     if (p) {
-        // Anchor to a visible view, never the hidden formatBar.
-        p.sourceView=self.view;
-        p.sourceRect=CGRectMake(MAX(1,CGRectGetWidth(self.view.bounds)-45),10,1,1);
-        p.permittedArrowDirections=UIPopoverArrowDirectionUp;
+        UIView *source=self.lastFormatAnchor;
+        if (!source || !source.window || source.hidden) source=self.view;
+        p.sourceView=source;
+        p.sourceRect=source==self.view?CGRectMake(MAX(1,CGRectGetMidX(self.view.bounds)),MAX(1,CGRectGetMaxY(self.view.bounds)-48),1,1):source.bounds;
+        p.permittedArrowDirections=UIPopoverArrowDirectionAny;
     }
     [self presentViewController:a animated:YES completion:nil];
 }
