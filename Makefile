@@ -5,7 +5,7 @@ INSTALL_TARGET_PROCESSES := MiniWriter
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = MiniWriter
-MiniWriter_FILES = main.m AppDelegate.m DocumentStore.m LibraryController.m EditorController.m ExportController.m DOCXExporter.m ZIPWriter.m PDFExporter.m
+MiniWriter_FILES = main.m AppDelegate.m DocumentStore.m LibraryController.m EditorController.m MWFormatPanel.m ExportController.m DOCXExporter.m ZIPWriter.m PDFExporter.m
 MiniWriter_FRAMEWORKS = UIKit Foundation CoreGraphics
 MiniWriter_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter
 MiniWriter_LDFLAGS = -lz
