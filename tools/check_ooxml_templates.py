@@ -19,6 +19,24 @@ def objc_literal(name):
     return ast.literal_eval('"' + match.group(1) + '"')
 
 
+# WordprocessingML run and paragraph property children have schema-defined
+# sequences. A well-formed ZIP/XML document can still be invalid if out of order.
+def require_child_order(section, names):
+    offsets = [section.find(name) for name in names]
+    assert all(position >= 0 for position in offsets), (names, offsets)
+    assert offsets == sorted(offsets), ('OOXML property order changed', names, offsets)
+
+
+run_section = source.split('static NSString *RunXML', 1)[1].split('@implementation', 1)[0]
+require_child_order(run_section, [
+    '<w:rFonts', '<w:b/>', '<w:i/>', '<w:color',
+    '<w:sz', '<w:u ', '<w:shd',
+])
+paragraph_section = source.split('+ (NSData *)dataForAttributedString:', 1)[1].split('NSString *document =', 1)[0]
+require_child_order(paragraph_section, [
+    '<w:pStyle', '<w:numPr', '<w:spacing', '<w:ind', '<w:jc',
+])
+
 document_match = re.search(
     r'NSString \*document = \[NSString stringWithFormat:@"((?:\\.|[^"\\])*)",body\];',
     source,
@@ -27,8 +45,12 @@ assert document_match
 document = ast.literal_eval('"' + document_match.group(1) + '"').replace(
     '%@',
     '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>'
-    '<w:jc w:val="left"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Georgia" '
-    'w:hAnsi="Georgia"/><w:b/><w:i/><w:sz w:val="24"/></w:rPr>'
+    '<w:spacing w:before="120" w:after="240" w:line="360" w:lineRule="auto"/>'
+    '<w:ind w:left="480"/><w:jc w:val="left"/></w:pPr>'
+    '<w:r><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/>'
+    '<w:b/><w:i/><w:color w:val="203050"/><w:sz w:val="24"/>'
+    '<w:u w:val="single"/><w:shd w:val="clear" w:color="auto" w:fill="FFF59A"/>'
+    '</w:rPr>'
     '<w:t>á é í ó ú ñ ¿ ¡</w:t></w:r></w:p>',
 )
 entries = {
