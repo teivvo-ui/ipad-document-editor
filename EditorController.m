@@ -25,7 +25,7 @@
     self.saveState=[[UILabel alloc] initWithFrame:CGRectMake(0,0,66,26)]; self.saveState.font=[UIFont systemFontOfSize:11]; self.saveState.textColor=[UIColor grayColor]; self.saveState.textAlignment=NSTextAlignmentRight; self.saveState.text=@"Guardado";
     UIBarButtonItem *undo=[[UIBarButtonItem alloc] initWithTitle:@"↶" style:UIBarButtonItemStylePlain target:self action:@selector(undoEdit)];
     UIBarButtonItem *export=[[UIBarButtonItem alloc] initWithTitle:@"Exportar" style:UIBarButtonItemStylePlain target:self action:@selector(showExport)];
-    UIBarButtonItem *format=[[UIBarButtonItem alloc] initWithTitle:@"Aa" style:UIBarButtonItemStylePlain target:self action:@selector(toggleFormat)];
+    UIBarButtonItem *format=[[UIBarButtonItem alloc] initWithTitle:@"Aa+" style:UIBarButtonItemStylePlain target:self action:@selector(toggleFormat)];
     self.navigationItem.rightBarButtonItems=@[format,export,undo];
     self.formatBar=[[UIView alloc] init]; self.formatBar.backgroundColor=[UIColor whiteColor];
     self.formatBar.layer.borderColor=[UIColor colorWithWhite:.82 alpha:1].CGColor;
