@@ -53,6 +53,7 @@ jobs:
       - name: Verify manual-only trigger and sources
         run: |
           python3 tools/check_source.py
+          python3 tools/check_layouts.py
           python3 tools/check_ios9_sdk.py
           python3 tools/check_ooxml_templates.py
       - name: Build rootful application package
